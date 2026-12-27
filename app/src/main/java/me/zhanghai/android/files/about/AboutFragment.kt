@@ -53,10 +53,17 @@ class AboutFragment : Fragment() {
         binding.authorTwitterLayout.setOnClickListener {
             startActivitySafe(AUTHOR_TWITTER_URI.createViewIntent())
         }
+        binding.maintainerNameLayout.setOnClickListener {
+            startActivitySafe(FORK_URI.createViewIntent())
+        }
+        binding.maintainerGitHubLayout.setOnClickListener {
+            startActivitySafe(FORK_URI.createViewIntent())
+        }
     }
 
     companion object {
         private val GITHUB_URI = Uri.parse("https://github.com/zhanghai/MaterialFiles")
+        private val FORK_URI = Uri.parse("https://github.com/register4bbs/MuDoFiles")
         private val PRIVACY_POLICY_URI =
             Uri.parse("https://github.com/zhanghai/MaterialFiles/blob/master/PRIVACY.md")
         private val AUTHOR_RESUME_URI = Uri.parse("https://resume.zhanghai.me/")

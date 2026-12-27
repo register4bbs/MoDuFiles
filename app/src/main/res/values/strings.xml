@@ -7,7 +7,7 @@
 
 <resources>
 
-    <string name="app_name">Material Files</string>
+    <string name="app_name">MuDoFiles</string>
 
     <string name="close">Close</string>
     <string name="copy">Copy</string>
@@ -803,6 +803,8 @@
     <string name="about_author_name_title">Hai Zhang</string>
     <string name="about_author_github_title">Follow on GitHub</string>
     <string name="about_author_twitter_title">Follow on Twitter</string>
+    <string name="about_maintainer_title">Fork maintainer</string>
+    <string name="about_maintainer_name_title">Bin Wang (register4bbs)</string>
 
     <string name="shortcut_downloads_title" translatable="false">@string/navigation_standard_directory_downloads</string>
     <string name="shortcut_ftp_server_title" translatable="false">@string/ftp_server_title</string>

@@ -1,6 +1,8 @@
-# Material Files
+# Material Files (MuDoFiles)
 
 [本文中文版](README_zh-CN.md)
+
+> **Fork notice**: This is a fork of [Material Files](https://github.com/zhanghai/MaterialFiles) by Hai Zhang, maintained as **MuDoFiles** by [register4bbs](https://github.com/register4bbs) (汪斌). It is redistributed and modified under the terms of the [GNU General Public License v3.0](LICENSE), which remains the license of this fork. All modifications made by the fork maintainer are also licensed under GPL-3.0. The upstream project remains at https://github.com/zhanghai/MaterialFiles — please support the original author.
 
 [![Android CI status](https://github.com/zhanghai/MaterialFiles/workflows/Android%20CI/badge.svg)](https://github.com/zhanghai/MaterialFiles/actions) [![GitHub release](https://img.shields.io/github/v/release/zhanghai/MaterialFiles)](https://github.com/zhanghai/MaterialFiles/releases) [![License](https://img.shields.io/github/license/zhanghai/MaterialFiles?color=blue)](LICENSE)
 

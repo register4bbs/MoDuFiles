@@ -1,0 +1,46 @@
+name: Sync Upstream
+
+on:
+  schedule:
+    # Daily at 03:00 UTC (11:00 Beijing time)
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Add upstream remote
+        run: git remote add upstream https://github.com/zhanghai/MaterialFiles.git
+
+      - name: Fetch upstream
+        run: git fetch upstream master
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Merge upstream master (keeps local features)
+        id: merge
+        run: |
+          if git merge-base --is-ancestor upstream/master HEAD; then
+            echo "merged=false" >> "$GITHUB_OUTPUT"
+            echo "Already up to date."
+          else
+            git merge upstream/master --no-edit
+            echo "merged=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push changes
+        if: steps.merge.outputs.merged == 'true'
+        run: git push origin master
