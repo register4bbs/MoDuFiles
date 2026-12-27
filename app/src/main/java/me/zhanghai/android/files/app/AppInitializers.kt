@@ -7,7 +7,9 @@ package me.zhanghai.android.files.app
 
 import android.os.AsyncTask
 import android.os.Build
+import android.os.Environment
 import android.webkit.WebView
+import java8.nio.file.Paths
 import androidx.core.content.edit
 import jcifs.context.SingletonContext
 import me.zhanghai.android.files.BuildConfig
@@ -17,6 +19,9 @@ import me.zhanghai.android.files.filejob.fileJobNotificationTemplate
 import me.zhanghai.android.files.ftpserver.ftpServerServiceNotificationTemplate
 import me.zhanghai.android.files.hiddenapi.HiddenApi
 import me.zhanghai.android.files.provider.FileSystemProviders
+import me.zhanghai.android.files.filelist.FileSortOptions
+import me.zhanghai.android.files.navigation.getExternalStorageDirectory
+import me.zhanghai.android.files.settings.PathSettings
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.storage.FileSystemRoot
 import me.zhanghai.android.files.storage.FtpServerAuthenticator
@@ -41,7 +46,7 @@ val appInitializers = listOf(
     // Must run AFTER initializeFileSystemProviders: touching Settings triggers Settings.<clinit>
     // which calls Paths.get(), and that requires the java8.nio default provider to be installed
     // first (fixed the v1.0.5 startup crash).
-    ::migrateFileSystemRootVisibility,
+    ::migrateCommonDirectoryDefaults,
     ::upgradeApp,
     ::initializeLiveDataObjects,
     ::initializeCustomTheme,
@@ -49,17 +54,21 @@ val appInitializers = listOf(
     ::createNotificationChannels
 )
 
+private const val COMMON_DEFAULTS_VERSION = 2
+
 /**
- * MoDoFiles change: the Linux file system root ("根目录") is hidden by default because without
- * root access it only produces permission errors. Hide it once for installs that upgraded from
- * versions where it was visible by default; the user can still show it again via
- * "Add storage" → "Root" or the storage edit dialog.
+ * MoDoFiles change, applied once per version bump:
+ *  1. Hide the Linux file system root ("根目录") — without root it only produces permission
+ *     errors; it can be shown again via "Add storage" → "Root".
+ *  2. Normalize the sort of the common directories (DCIM/Pictures/Documents/Downloads) to
+ *     "last modified, newest first".
  */
-private fun migrateFileSystemRootVisibility() {
+private fun migrateCommonDirectoryDefaults() {
     val preferences = defaultSharedPreferences
-    if (preferences.getBoolean(PREF_MIGRATED_ROOT_HIDDEN, false)) {
+    if (preferences.getInt(PREF_COMMON_DEFAULTS_VERSION, 0) >= COMMON_DEFAULTS_VERSION) {
         return
     }
+    // 1) Hide the Linux file system root, which only produces permission errors without root.
     val storages = Settings.STORAGES.valueCompat
     val fileSystemRoot = storages.find { it is FileSystemRoot } as FileSystemRoot?
     if (fileSystemRoot != null && fileSystemRoot.isVisible) {
@@ -67,10 +76,26 @@ private fun migrateFileSystemRootVisibility() {
             storages.map { if (it is FileSystemRoot) it.copy(isVisible = false) else it }
         )
     }
-    preferences.edit().putBoolean(PREF_MIGRATED_ROOT_HIDDEN, true).apply()
+    // 2) Normalize the sort of the common directories to "last modified, newest first". Earlier
+    //    versions may have stored name-order values for these paths, which would shadow the
+    //    built-in default, so overwrite them once (later manual changes are kept).
+    for (directory in listOf(
+            Environment.DIRECTORY_DCIM, Environment.DIRECTORY_PICTURES,
+            Environment.DIRECTORY_DOCUMENTS, Environment.DIRECTORY_DOWNLOADS
+        )
+    ) {
+        PathSettings.getFileListSortOptions(
+            Paths.get(getExternalStorageDirectory(directory))
+        ).putValue(
+            FileSortOptions(
+                FileSortOptions.By.LAST_MODIFIED, FileSortOptions.Order.DESCENDING, true
+            )
+        )
+    }
+    preferences.edit().putInt(PREF_COMMON_DEFAULTS_VERSION, COMMON_DEFAULTS_VERSION).apply()
 }
 
-private const val PREF_MIGRATED_ROOT_HIDDEN = "mudofiles_migrated_root_hidden"
+private const val PREF_COMMON_DEFAULTS_VERSION = "mudofiles_common_defaults_version"
 
 private fun disableHiddenApiChecks() {
     HiddenApi.disableHiddenApiChecks()
