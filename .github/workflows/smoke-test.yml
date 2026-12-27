@@ -44,13 +44,7 @@ jobs:
             adb logcat -d -b crash > crash-logcat.txt || true
             echo "===== FATAL LINES ====="
             grep "FATAL EXCEPTION" full-logcat.txt || echo "(none)"
-            echo "===== CRASH BUFFER ====="
-            cat crash-logcat.txt || echo "(empty)"
-            if grep -q "FATAL EXCEPTION" full-logcat.txt; then
-              echo "::error::Startup crash detected"
-              grep -A30 "FATAL EXCEPTION" full-logcat.txt || true
-              exit 1
-            fi
+            grep -q "FATAL EXCEPTION" full-logcat.txt && { echo "::error::Startup crash detected"; grep -A30 "FATAL EXCEPTION" full-logcat.txt; exit 1; }
             echo "NO_STARTUP_CRASH"
 
       - name: Upload crash logs
