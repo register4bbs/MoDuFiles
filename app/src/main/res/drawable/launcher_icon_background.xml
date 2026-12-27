@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 register4bbs
+  ~ All Rights Reserved.
+  -->
+
+<!-- MoDoFiles launcher icon background: deep teal-navy diagonal gradient. -->
+<shape
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:startColor="#0B2A33"
+        android:centerColor="#103947"
+        android:endColor="#165460"
+        android:type="linear" />
+</shape>

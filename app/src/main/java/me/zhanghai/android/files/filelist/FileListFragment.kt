@@ -1087,7 +1087,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val activeJobs = state.activeJobs
         val finishedJobs = state.finishedJobs
         if (activeJobs.isEmpty() && finishedJobs.isEmpty()) {
-            layout.fadeToVisibilityUnsafe(false)
+            // Use gone=true so the banner releases its layout space and the list moves back up.
+            layout.fadeToVisibilityUnsafe(false, gone = true)
             return
         }
         if (activeJobs.isNotEmpty()) {

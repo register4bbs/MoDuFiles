@@ -112,9 +112,7 @@ jobs:
               echo
               git log --no-merges --grep='\[skip ci\]' --invert-grep --pretty=format:'- %s' "${PREV_TAG}..HEAD"
               echo
-              echo
             fi
-            echo "F-Droid 纯净构建（无谷歌框架依赖），由 modufiles 密钥签名。"
           } > release-notes.md
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
