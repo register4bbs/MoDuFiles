@@ -1,6 +1,6 @@
 # Material Files (MuDoFiles)
 
-> **Fork 声明**：本项目是张海（Hai Zhang）的 [Material Files](https://github.com/zhanghai/MaterialFiles) 的复刻（fork），由 [register4bbs](https://github.com/register4bbs)（汪斌）以 **MuDoFiles** 名义维护。本项目依据 [GNU 通用公共许可证 v3.0](LICENSE) 进行再分发与修改，GPL-3.0 仍然是本项目的许可证，维护者的修改内容同样以 GPL-3.0 授权。原项目地址：https://github.com/zhanghai/MaterialFiles ，请支持原作者。
+> **Fork 声明**：本项目是张海（Hai Zhang）的 [Material Files](https://github.com/zhanghai/MaterialFiles) 的复刻（fork），由 [register4bbs](https://github.com/register4bbs) 以 **MuDoFiles** 名义维护。本项目依据 [GNU 通用公共许可证 v3.0](LICENSE) 进行再分发与修改，GPL-3.0 仍然是本项目的许可证，维护者的修改内容同样以 GPL-3.0 授权。原项目地址：https://github.com/zhanghai/MaterialFiles ，请支持原作者。
 
 [![Android CI 状态](https://github.com/zhanghai/MaterialFiles/workflows/Android%20CI/badge.svg)](https://github.com/zhanghai/MaterialFiles/actions) [![GitHub 发行版](https://img.shields.io/github/v/release/zhanghai/MaterialFiles)](https://github.com/zhanghai/MaterialFiles/releases) [![许可证](https://img.shields.io/github/license/zhanghai/MaterialFiles?color=blue)](LICENSE)
 

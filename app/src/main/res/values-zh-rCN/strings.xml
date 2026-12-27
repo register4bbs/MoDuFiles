@@ -612,6 +612,7 @@
     <string name="settings_standard_directories_title">标准文件夹</string>
     <string name="settings_standard_directories_summary_empty">未启用标准文件夹</string>
     <string name="settings_bookmark_directory_screenshots">屏幕截图</string>
+    <string name="navigation_standard_directory_screenshots">屏幕截图</string>
     <string name="settings_bookmark_directories_title">书签文件夹</string>
     <string name="settings_bookmark_directories_summary_empty">无书签文件夹</string>
     <string name="settings_root_strategy_title">Root 访问模式</string>
@@ -657,13 +658,16 @@
     <string name="about_author_github_title">在 GitHub 上关注</string>
     <string name="about_author_twitter_title">在 Twitter 上关注</string>
     <string name="about_maintainer_title">Fork 维护者</string>
-    <string name="about_maintainer_name_title">汪斌 (register4bbs)</string>
+    <string name="about_maintainer_name_title">register4bbs</string>
     <string name="transfer_progress_text_multiple_format">%1$s（还有 %2$d 个）</string>
     <string name="transfer_progress_size_format">%1$s / %2$s</string>
     <string name="transfer_progress_speed_format">%1$s/s</string>
     <string name="transfer_progress_eta_hours_format">剩余 %1$d 小时 %2$d 分</string>
     <string name="transfer_progress_eta_minutes_format">剩余 %1$d 分 %2$d 秒</string>
     <string name="transfer_progress_eta_seconds_format">剩余 %1$d 秒</string>
+    <string name="transfer_progress_finished_title">传输完成</string>
+    <string name="transfer_progress_finished_detail_format">%1$s · 用时 %2$s · 平均 %3$s</string>
+    <string name="transfer_progress_elapsed_seconds_format">%1$d 秒</string>
     <string name="navigation_overflow_disconnect">断开连接</string>
     <string name="storage_transfer_title">存储空间导入导出</string>
     <string name="storage_transfer_import_title">导入服务器（JSON）</string>

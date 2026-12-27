@@ -39,8 +39,8 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
     private var isRefreshPending = false
 
     private val transferProgressObserver =
-        Observer<List<TransferProgressStore.Job>> { jobs ->
-            if (jobs.isEmpty() && isRefreshPending) {
+        Observer<TransferProgressStore.State> { state ->
+            if (state.activeJobs.isEmpty() && isRefreshPending) {
                 isRefreshPending = false
                 if (hasActiveObservers()) {
                     loadValue()

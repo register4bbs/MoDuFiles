@@ -26,6 +26,7 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.os.AsyncTask
@@ -374,8 +375,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         viewModel.pasteStateLiveData.observe(viewLifecycleOwner) { onPasteStateChanged(it) }
         TransferProgressStore.liveData.observe(viewLifecycleOwner) {
             onTransferProgressChanged(it)
-        }
-        Settings.FILE_NAME_ELLIPSIZE.observe(viewLifecycleOwner) { onFileNameEllipsizeChanged(it) }
+        }        Settings.FILE_NAME_ELLIPSIZE.observe(viewLifecycleOwner) { onFileNameEllipsizeChanged(it) }
         viewModel.fileListLiveData.observe(viewLifecycleOwner) { onFileListChanged(it) }
         Settings.FILE_LIST_SHOW_HIDDEN_FILES.observe(viewLifecycleOwner) {
             onShowHiddenFilesChanged(it)
@@ -1084,55 +1084,91 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         adapter.selectAllFiles()
     }
 
-    private fun onTransferProgressChanged(jobs: List<TransferProgressStore.Job>) {
+    private fun onTransferProgressChanged(state: TransferProgressStore.State) {
         val layout = binding.transferProgressLayout
         val bar = binding.transferProgressBar
-        if (jobs.isEmpty()) {
+        val activeJobs = state.activeJobs
+        val finishedJobs = state.finishedJobs
+        if (activeJobs.isEmpty() && finishedJobs.isEmpty()) {
             layout.fadeToVisibilityUnsafe(false)
             return
         }
-        val job = jobs[0]
-        binding.transferProgressText.text = if (jobs.size > 1) {
-            getString(
-                R.string.transfer_progress_text_multiple_format, job.title, jobs.size - 1
-            )
-        } else {
-            job.title
-        }
-        val detailParts = mutableListOf<CharSequence>()
-        if (job.total > 0) {
-            detailParts += getString(
-                R.string.transfer_progress_size_format,
-                job.transferred.asFileSize().formatHumanReadable(requireContext()),
-                job.total.asFileSize().formatHumanReadable(requireContext())
-            )
-        }
-        if (job.speedBps > 0) {
-            detailParts += getString(
-                R.string.transfer_progress_speed_format,
-                job.speedBps.asFileSize().formatHumanReadable(requireContext())
-            )
-        }
-        job.etaSeconds?.let { etaSeconds ->
-            detailParts += when {
-                etaSeconds >= 3600 -> getString(
-                    R.string.transfer_progress_eta_hours_format, etaSeconds / 3600,
-                    (etaSeconds % 3600) / 60
+        if (activeJobs.isNotEmpty()) {
+            // Transfer in progress: show the live progress bar.
+            val job = activeJobs[0]
+            binding.transferProgressText.text = if (activeJobs.size > 1) {
+                getString(
+                    R.string.transfer_progress_text_multiple_format, job.title,
+                    activeJobs.size - 1
                 )
-                etaSeconds >= 60 -> getString(
-                    R.string.transfer_progress_eta_minutes_format, etaSeconds / 60,
-                    etaSeconds % 60
-                )
-                else -> getString(R.string.transfer_progress_eta_seconds_format, etaSeconds)
+            } else {
+                job.title
             }
-        }
-        binding.transferProgressDetailText.text = detailParts.joinToString(" · ")
-        if (job.total > 0) {
-            bar.isIndeterminate = false
-            bar.max = 10000
-            bar.progress = (job.progress * 10000).toInt().coerceIn(0, 10000)
+            val detailParts = mutableListOf<CharSequence>()
+            if (job.total > 0) {
+                detailParts += getString(
+                    R.string.transfer_progress_size_format,
+                    job.transferred.asFileSize().formatHumanReadable(requireContext()),
+                    job.total.asFileSize().formatHumanReadable(requireContext())
+                )
+            }
+            if (job.speedBps > 0) {
+                detailParts += getString(
+                    R.string.transfer_progress_speed_format,
+                    job.speedBps.asFileSize().formatHumanReadable(requireContext())
+                )
+            }
+            job.etaSeconds?.let { etaSeconds ->
+                detailParts += when {
+                    etaSeconds >= 3600 -> getString(
+                        R.string.transfer_progress_eta_hours_format, etaSeconds / 3600,
+                        (etaSeconds % 3600) / 60
+                    )
+                    etaSeconds >= 60 -> getString(
+                        R.string.transfer_progress_eta_minutes_format, etaSeconds / 60,
+                        etaSeconds % 60
+                    )
+                    else -> getString(R.string.transfer_progress_eta_seconds_format, etaSeconds)
+                }
+            }
+            binding.transferProgressDetailText.text = detailParts.joinToString(" · ")
+            if (job.total > 0) {
+                bar.isIndeterminate = false
+                bar.max = 10000
+                bar.progress = (job.progress * 10000).toInt().coerceIn(0, 10000)
+            } else {
+                bar.isIndeterminate = true
+            }
+            bar.isVisible = true
+            binding.transferProgressCloseImage.isVisible = false
+            binding.transferProgressCloseImage.setOnClickListener(null)
         } else {
-            bar.isIndeterminate = true
+            // MoDoFiles change (modeled after MoDuFTP): finished transfers keep a result line
+            // on screen (size, elapsed time and average speed) until the user closes it with ✕.
+            val finished = finishedJobs.last()
+            binding.transferProgressText.text =
+                getString(R.string.transfer_progress_finished_title)
+            binding.transferProgressDetailText.text = getString(
+                R.string.transfer_progress_finished_detail_format,
+                finished.transferred.asFileSize().formatHumanReadable(requireContext()),
+                getString(
+                    R.string.transfer_progress_elapsed_seconds_format,
+                    finished.elapsedSeconds
+                ),
+                if (finished.averageSpeedBps > 0) {
+                    getString(
+                        R.string.transfer_progress_speed_format,
+                        finished.averageSpeedBps.asFileSize().formatHumanReadable(requireContext())
+                    )
+                } else {
+                    ""
+                }
+            )
+            bar.isVisible = false
+            binding.transferProgressCloseImage.isVisible = true
+            binding.transferProgressCloseImage.setOnClickListener {
+                TransferProgressStore.dismissFinishedJobs()
+            }
         }
         layout.fadeToVisibilityUnsafe(true)
     }
@@ -1793,6 +1829,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val transferProgressText: TextView,
         val transferProgressDetailText: TextView,
         val transferProgressBar: LinearProgressIndicator,
+        val transferProgressCloseImage: ImageView,
         val bottomBarLayout: ViewGroup,
         val bottomToolbar: Toolbar,
         val bottomCreateFileNameEdit: EditText,
@@ -1820,6 +1857,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     contentBinding.swipeRefreshLayout, contentBinding.recyclerView,
                     contentBinding.transferProgressLayout, contentBinding.transferProgressText,
                     contentBinding.transferProgressDetailText, contentBinding.transferProgressBar,
+                    contentBinding.transferProgressCloseImage,
                     bottomBarBinding.bottomBarLayout, bottomBarBinding.bottomToolbar,
                     bottomBarBinding.bottomCreateFileNameEdit, speedDialBinding.speedDialView
                 )

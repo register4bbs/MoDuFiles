@@ -769,6 +769,7 @@
     <string name="settings_standard_directories_summary_empty">No standard folders enabled</string>
     <string name="settings_standard_directory_list_title" translatable="false">@string/settings_standard_directories_title</string>
     <string name="settings_bookmark_directory_screenshots">Screenshots</string>
+    <string name="navigation_standard_directory_screenshots">Screenshots</string>
     <string name="settings_bookmark_directories_title">Bookmark folders</string>
     <string name="settings_bookmark_directories_summary_empty">No bookmark folders</string>
     <string name="settings_bookmark_directory_list_title" translatable="false">@string/settings_bookmark_directories_title</string>
@@ -817,13 +818,16 @@
     <string name="about_author_github_title">Follow on GitHub</string>
     <string name="about_author_twitter_title">Follow on Twitter</string>
     <string name="about_maintainer_title">Fork maintainer</string>
-    <string name="about_maintainer_name_title">Bin Wang (register4bbs)</string>
+    <string name="about_maintainer_name_title">register4bbs</string>
     <string name="transfer_progress_text_multiple_format">%1$s (+%2$d more)</string>
     <string name="transfer_progress_size_format">%1$s / %2$s</string>
     <string name="transfer_progress_speed_format">%1$s/s</string>
     <string name="transfer_progress_eta_hours_format">%1$d h %2$d min left</string>
     <string name="transfer_progress_eta_minutes_format">%1$d min %2$d s left</string>
     <string name="transfer_progress_eta_seconds_format">%1$d s left</string>
+    <string name="transfer_progress_finished_title">Transfer finished</string>
+    <string name="transfer_progress_finished_detail_format">%1$s · took %2$s · avg %3$s</string>
+    <string name="transfer_progress_elapsed_seconds_format">%1$d s</string>
     <string name="navigation_overflow_disconnect">Disconnect</string>
     <string name="storage_transfer_title">Storage transfer</string>
     <string name="storage_transfer_import_title">Import servers (JSON)</string>

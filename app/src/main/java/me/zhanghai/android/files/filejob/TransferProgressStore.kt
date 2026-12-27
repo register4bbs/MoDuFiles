@@ -11,9 +11,12 @@ import androidx.lifecycle.MutableLiveData
 import kotlin.math.abs
 
 /**
- * Stores the progress of running file jobs so that the UI can display an in-app transfer
- * progress with speed and ETA (modeled after MoDuFTP's TransferManager), in addition to the
- * status bar notification.
+ * Stores the progress of running file jobs and the results of finished jobs so that the UI can
+ * display an in-app transfer progress with speed and ETA (modeled after MoDuFTP's
+ * TransferManager), in addition to the status bar notification.
+ *
+ * MoDoFiles change: like MoDuFTP, the result line of a finished transfer (transferred size,
+ * elapsed time and average speed) stays visible until the user closes it with the ✕ button.
  */
 object TransferProgressStore {
     class Job(
@@ -36,20 +39,38 @@ object TransferProgressStore {
             }
     }
 
+    /** Result of a finished transfer; kept on screen until the user dismisses it. */
+    class FinishedJob(
+        val title: CharSequence,
+        val transferred: Long,
+        val total: Long,
+        val elapsedSeconds: Long,
+        val averageSpeedBps: Long,
+        val finishedAt: Long
+    )
+
+    class State(
+        val activeJobs: List<Job>,
+        val finishedJobs: List<FinishedJob>
+    )
+
     private class JobInternal(
         var title: CharSequence,
         var transferred: Long,
         var total: Long,
         val window: RateWindow,
         var lastEtaSeconds: Long?,
-        var lastSpeedBps: Long
+        var lastSpeedBps: Long,
+        var startedElapsedRealtime: Long
     )
 
     private val jobs = LinkedHashMap<Int, JobInternal>()
 
-    private val mutableLiveData = MutableLiveData<List<Job>>()
+    private val finishedJobs = mutableListOf<FinishedJob>()
 
-    val liveData: LiveData<List<Job>> = mutableLiveData
+    private val mutableLiveData = MutableLiveData<State>()
+
+    val liveData: LiveData<State> = mutableLiveData
 
     /**
      * Reports progress for the job [id]. [transferred] and [total] are cumulative bytes for the
@@ -60,7 +81,7 @@ object TransferProgressStore {
         val now = SystemClock.elapsedRealtime()
         synchronized(jobs) {
             val internal = jobs.getOrPut(id) {
-                JobInternal(title, transferred, total, RateWindow(), null, 0)
+                JobInternal(title, transferred, total, RateWindow(), null, 0, now)
             }
             internal.title = title
             internal.transferred = transferred
@@ -77,22 +98,55 @@ object TransferProgressStore {
             internal.lastEtaSeconds = smoothEtaSeconds(
                 internal.lastEtaSeconds, rawEtaMs?.let { msToSeconds(it) }
             )
-            mutableLiveData.postValue(jobs.values.map { it.toJob() })
+            mutableLiveData.postValue(toStateLocked())
         }
     }
 
     @JvmStatic
     fun remove(id: Int) {
+        val now = SystemClock.elapsedRealtime()
         synchronized(jobs) {
-            if (jobs.remove(id) != null) {
-                mutableLiveData.postValue(jobs.values.map { it.toJob() })
+            val internal = jobs.remove(id)
+            if (internal != null) {
+                val elapsedMs = if (internal.startedElapsedRealtime in 1 until now) {
+                    now - internal.startedElapsedRealtime
+                } else {
+                    0L
+                }
+                finishedJobs += FinishedJob(
+                    internal.title,
+                    internal.transferred,
+                    internal.total,
+                    msToSeconds(elapsedMs),
+                    if (elapsedMs > 0) internal.transferred * 1000 / elapsedMs else 0,
+                    now
+                )
+                // Keep the result list bounded.
+                while (finishedJobs.size > FINISHED_JOB_LIMIT) {
+                    finishedJobs.removeAt(0)
+                }
             }
+            mutableLiveData.postValue(toStateLocked())
+        }
+    }
+
+    /** Clears all finished transfer results from the screen (user tapped ✕). */
+    @JvmStatic
+    fun dismissFinishedJobs() {
+        synchronized(jobs) {
+            finishedJobs.clear()
+            mutableLiveData.postValue(toStateLocked())
         }
     }
 
     /** Whether any transfer job is currently running. */
     val hasRunningJobs: Boolean
         @JvmStatic get() = synchronized(jobs) { jobs.isNotEmpty() }
+
+    private fun toStateLocked(): State = State(
+        jobs.values.map { it.toJob() },
+        finishedJobs.toList()
+    )
 
     private fun JobInternal.toJob(): Job = Job(
         title, transferred, total, lastSpeedBps, lastEtaSeconds
@@ -118,4 +172,6 @@ object TransferProgressStore {
         ms <= 0 -> 0L
         else -> (ms + 999) / 1000
     }
+
+    private const val FINISHED_JOB_LIMIT = 5
 }

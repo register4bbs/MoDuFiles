@@ -294,63 +294,28 @@ private val defaultStandardDirectories: List<StandardDirectory>
         }
 
 // @see android.os.Environment#STANDARD_DIRECTORIES
+// MoDoFiles change: only the most commonly used directories are shown by default.
 private val DEFAULT_STANDARD_DIRECTORIES = listOf(
-    StandardDirectory(
-        R.drawable.alarm_icon_white_24dp, R.string.navigation_standard_directory_alarms,
-        Environment.DIRECTORY_ALARMS, false
-    ),
     StandardDirectory(
         R.drawable.camera_icon_white_24dp, R.string.navigation_standard_directory_dcim,
         Environment.DIRECTORY_DCIM, true
-    ),
-    StandardDirectory(
-        R.drawable.document_icon_white_24dp, R.string.navigation_standard_directory_documents,
-        Environment.DIRECTORY_DOCUMENTS, false),
-    StandardDirectory(
-        R.drawable.download_icon_white_24dp, R.string.navigation_standard_directory_downloads,
-        Environment.DIRECTORY_DOWNLOADS, true
-    ),
-    StandardDirectory(
-        R.drawable.video_icon_white_24dp, R.string.navigation_standard_directory_movies,
-        Environment.DIRECTORY_MOVIES, true
-    ),
-    StandardDirectory(
-        R.drawable.audio_icon_white_24dp, R.string.navigation_standard_directory_music,
-        Environment.DIRECTORY_MUSIC, true
-    ),
-    StandardDirectory(
-        R.drawable.notification_icon_white_24dp,
-        R.string.navigation_standard_directory_notifications, Environment.DIRECTORY_NOTIFICATIONS,
-        false
     ),
     StandardDirectory(
         R.drawable.image_icon_white_24dp, R.string.navigation_standard_directory_pictures,
         Environment.DIRECTORY_PICTURES, true
     ),
     StandardDirectory(
-        R.drawable.podcast_icon_white_24dp, R.string.navigation_standard_directory_podcasts,
-        Environment.DIRECTORY_PODCASTS, false
+        R.drawable.image_icon_white_24dp,
+        R.string.navigation_standard_directory_screenshots, SCREENSHOTS_RELATIVE_PATH, true
     ),
     StandardDirectory(
-        R.drawable.ringtone_icon_white_24dp, R.string.navigation_standard_directory_ringtones,
-        Environment.DIRECTORY_RINGTONES, false
-    ),
-    StandardDirectory(
-        R.drawable.qq_icon_white_24dp, R.string.navigation_standard_directory_qq,
-        listOf("Android/data/com.tencent.mobileqq/Tencent/QQfile_recv", "Tencent/QQfile_recv")
-            .joinToString(relativePathSeparator), true
-    ),
-    StandardDirectory(
-        R.drawable.tim_icon_white_24dp, R.string.navigation_standard_directory_tim,
-        listOf("Android/data/com.tencent.tim/Tencent/TIMfile_recv", "Tencent/TIMfile_recv")
-            .joinToString(relativePathSeparator), true
-    ),
-    StandardDirectory(
-        R.drawable.wechat_icon_white_24dp, R.string.navigation_standard_directory_wechat,
-        listOf("Android/data/com.tencent.mm/MicroMsg/Download", "Tencent/MicroMsg/Download")
-            .joinToString(relativePathSeparator), true
+        R.drawable.download_icon_white_24dp, R.string.navigation_standard_directory_downloads,
+        Environment.DIRECTORY_DOWNLOADS, true
     )
 )
+
+// Screenshots live in a subdirectory of the public pictures directory.
+const val SCREENSHOTS_RELATIVE_PATH = "Pictures/Screenshots"
 
 internal fun getExternalStorageDirectory(relativePath: String): String =
     @Suppress("DEPRECATION")
