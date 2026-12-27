@@ -16,6 +16,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: true
+          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -91,7 +92,7 @@ jobs:
           VERSION_NAME="${{ steps.version.outputs.version_name }}"
           git fetch --tags --quiet origin || true
           # Release notes = changelog since the previous release tag.
-          PREV_TAG=$(git tag --sort=-v:refname | grep -v "^${TAG}$" | head -n1 || true)
+          PREV_TAG=$(git tag --list "v1.0.*" --sort=-v:refname | grep -v "^${TAG}$" | head -n1 || true)
           {
             echo "## MuDoFiles v${VERSION_NAME}"
             echo
