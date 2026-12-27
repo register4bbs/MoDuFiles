@@ -34,11 +34,14 @@ import me.zhanghai.android.files.provider.smb.client.Client as SmbClient
 import me.zhanghai.android.files.provider.webdav.client.Client as WebDavClient
 
 val appInitializers = listOf(
-    ::migrateFileSystemRootVisibility,
     ::disableHiddenApiChecks,
     ::initializeWebViewDebugging,
     ::initializeCoil,
     ::initializeFileSystemProviders,
+    // Must run AFTER initializeFileSystemProviders: touching Settings triggers Settings.<clinit>
+    // which calls Paths.get(), and that requires the java8.nio default provider to be installed
+    // first (fixed the v1.0.5 startup crash).
+    ::migrateFileSystemRootVisibility,
     ::upgradeApp,
     ::initializeLiveDataObjects,
     ::initializeCustomTheme,
