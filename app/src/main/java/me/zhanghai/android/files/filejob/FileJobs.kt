@@ -209,7 +209,7 @@ private fun FileJob.postReconnectingNotification(
     val progressTitle = "${title.trimEnd()} · $text"
     TransferProgressStore.update(
         id, progressTitle, transferInfo.transferredSize, transferInfo.size,
-        transferInfo.directoryCount, transferInfo.transferredFileOnlyCount
+        transferInfo.directoryCount, transferInfo.fileCount - transferInfo.directoryCount
     )
     postNotification(progressTitle, text, null, null, 0, 0, true, true)
 }
@@ -462,7 +462,7 @@ private fun FileJob.postTransferSizeNotification(
     }
     TransferProgressStore.update(
         id, title, transferredSize, size,
-        transferInfo.directoryCount, transferInfo.transferredFileOnlyCount
+        transferInfo.directoryCount, transferInfo.fileCount - transferInfo.directoryCount
     )
     postNotification(title, text, null, null, max, progress, false, true)
 }
@@ -503,7 +503,7 @@ private fun FileJob.postTransferCountNotification(
     }
     TransferProgressStore.update(
         id, title, transferInfo.transferredSize, transferInfo.size,
-        transferInfo.directoryCount, transferInfo.transferredFileOnlyCount
+        transferInfo.directoryCount, transferInfo.fileCount - transferInfo.directoryCount
     )
     postNotification(title, text, null, null, max, progress, indeterminate, true)
 }
@@ -528,13 +528,11 @@ private class TransferInfo(scanInfo: ScanInfo, val target: Path?) {
         ++transferredFileCount
     }
 
+    /** Counts a transferred directory: it is an item too, so both counters move. */
     fun incrementTransferredDirectoryCount() {
+        ++transferredFileCount
         ++transferredDirectoryCount
     }
-
-    /** Number of (regular) files transferred so far, directories excluded. */
-    val transferredFileOnlyCount: Int
-        get() = transferredFileCount - transferredDirectoryCount
 
     fun addTransferredFile(path: Path) {
         ++transferredFileCount
@@ -2472,7 +2470,7 @@ private fun FileJob.postWriteNotification(transferInfo: TransferInfo) {
     val progress = transferredSize.toInt()
     TransferProgressStore.update(
         id, title, transferredSize, size,
-        transferInfo.directoryCount, transferInfo.transferredFileOnlyCount
+        transferInfo.directoryCount, transferInfo.fileCount - transferInfo.directoryCount
     )
     postNotification(title, text, null, null, max, progress, false, true)
 }

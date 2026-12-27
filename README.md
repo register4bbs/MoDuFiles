@@ -1,74 +1,58 @@
-# Material Files (MuDoFiles)
+# MuDoFiles
 
-[本文中文版](README_zh-CN.md)
+[中文说明](README_zh-CN.md)
 
-> **Fork notice**: This is a fork of [Material Files](https://github.com/zhanghai/MaterialFiles) by Hai Zhang, maintained as **MuDoFiles** by [register4bbs](https://github.com/register4bbs) . It is redistributed and modified under the terms of the [GNU General Public License v3.0](LICENSE), which remains the license of this fork. All modifications made by the fork maintainer are also licensed under GPL-3.0. The upstream project remains at https://github.com/zhanghai/MaterialFiles — please support the original author.
+[![Android CI](https://github.com/register4bbs/MuDoFiles/actions/workflows/android.yml/badge.svg)](https://github.com/register4bbs/MuDoFiles/actions) [![Release Build](https://github.com/register4bbs/MuDoFiles/actions/workflows/release.yml/badge.svg)](https://github.com/register4bbs/MuDoFiles/releases) [![License](https://img.shields.io/github/license/register4bbs/MuDoFiles?color=blue)](LICENSE)
 
-[![Android CI status](https://github.com/zhanghai/MaterialFiles/workflows/Android%20CI/badge.svg)](https://github.com/zhanghai/MaterialFiles/actions) [![GitHub release](https://img.shields.io/github/v/release/zhanghai/MaterialFiles)](https://github.com/zhanghai/MaterialFiles/releases) [![License](https://img.shields.io/github/license/zhanghai/MaterialFiles?color=blue)](LICENSE)
+> **Fork notice**: MuDoFiles is a fork of [Material Files](https://github.com/zhanghai/MaterialFiles) by Hai Zhang, maintained by [register4bbs](https://github.com/register4bbs). It remains licensed under [GPL-3.0](LICENSE); the original author's copyright and license are preserved, and all MuDoFiles modifications are also distributed under GPL-3.0. Please support the original project.
 
-An open source Material Design file manager, for Android 5.0+.
+An open source Material Design file manager for Android, keeping everything Material Files can do (root access, archives, FTP/SFTP/SMB/WebDAV, breadcrumbs, Linux-aware permissions, SELinux, etc.) while adding the features below.
 
-[<img alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" width="240">](https://play.google.com/store/apps/details?id=me.zhanghai.android.files) [<img alt="Get it on F-Droid" src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" width="240">](https://f-droid.org/packages/me.zhanghai.android.files) [<img alt="Get it on GitHub" src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" width="240">](https://github.com/zhanghai/MaterialFiles/releases/latest/download/app-release-universal.apk)
+## MuDoFiles highlights (not available in upstream Material Files)
 
-[Help translation on Transifex](https://www.transifex.com/zhanghai/MaterialFiles/) ([Search Android & GNOME translations](https://translations.zhanghai.me/), [Microsoft language resources](https://learn.microsoft.com/en-us/globalization/reference/microsoft-language-resources), [MIME type translations](https://gitlab.freedesktop.org/xdg/shared-mime-info/-/tree/master/po))
+### Transfers you can actually watch
+- **In-app transfer progress bar** docked at the top of the file list (it pushes content down instead of covering it): transferred / total size, live speed and smoothed ETA.
+- **Persistent result line**: after a transfer finishes, the bar keeps a summary — `N directories, M files · transferred size · elapsed time · average speed` — until you close it with ✕ (MoDuFTP-style; upstream only offers a notification).
+- **Automatic reconnect + mid-transfer resume**: if an FTP/SFTP/SMB/WebDAV transfer is interrupted by a connection drop, the job reconnects (3 attempts, 2s/4s/6s backoff) and continues from the breakpoint kept in a hidden `.mudopart` file. Completed part files are renamed into place; stale parts are discarded safely.
+- The file list is **not refreshed while transfers run** (no jumping rows); a single refresh happens after the last job ends.
 
-## Preview
+### Network reliability (MoDuFTP lineage)
+- **IPv4-first name resolution** with per-app mode: Prefer IPv4 / IPv4 only / IPv6 only / System default (settings), applied to FTP/SFTP connections and WebDAV DNS.
+- **FTP PASV intranet-address fallback**: when a server reports an unreachable private address for data connections, MuDoFiles falls back to the control connection peer automatically.
+- **Session keep-alive**: TCP keep-alive on every FTP socket and a 60-second SSHJ transport keep-alive for SFTP, so pooled connections survive idle periods.
+- **Connection diagnostics** per server (overflow menu ⋮ → Diagnostics): DNS → TCP → service banner → authentication → directory access, each step timed with a readable conclusion.
+- **SFTP host-key trust-on-first-use**: host fingerprints are remembered; a changed fingerprint blocks the connection until trust is re-established (upstream accepts any host key).
 
-<p><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="32%" /> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="32%" /> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="32%" />
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="32%" /> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="32%" /> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="32%" /></p>
+### Navigation drawer upgrades
+- **Green dot** next to a server while its connection is live; ⋮ menu per server with **Disconnect** and **Connection diagnostics**.
+- **Locally opened directories** appear in the drawer (newest first, up to 10) with a ⋮ → **Close** action. They are kept while the app is alive (background/foreground) and start empty after a cold start.
+- **Storage list import/export** as a plain JSON file (passwords only with explicit opt-in, ever), so re-installing no longer means re-typing servers.
+- Common folders trimmed to Photos / Pictures / Documents / Downloads, each **defaulting to time-descending sort** (newest first).
+- The Linux root directory is hidden by default (it only produces permission errors without root) and can be re-added from “Add storage”.
+- **Exit** action that stops transfers, disconnects servers, clears transient state and kills the process, so the next launch is a guaranteed cold start.
 
-## Features
+### App toolkit (MoDuBox lineage)
+- **App manager**: list installed applications (icon, version, APK size), **backup APKs** to `backups/apps` named `AppName-vVersion.apk`, uninstall, or open.
+- **Rename APK by app info**: builds `AppName-vVersion.apk` with illegal-character sanitizing, length caps and `(2)`-style conflict handling.
+- **Install confirmation dialog** with the APK's app name, version, size, package name and a comparison against the installed version.
 
-- Open source: Lightweight, clean and secure.
-- Material Design: Follows Material Design guidelines, with attention into details.
-- Breadcrumbs: Navigate in the filesystem with ease.
-- Root support: View and manage files with root access.
-- Archive support: View, extract and create common compressed files.
-- NAS support: View and manage files on FTP, SFTP, SMB and WebDAV servers.
-- Themes: Customizable UI colors, plus night mode with optional true black.
-- Linux-aware: Like [Nautilus](https://apps.gnome.org/Nautilus/), knows symbolic links, file permissions and SELinux context.
-- Robust: Uses Linux system calls under the hood, not yet another [`ls` parser](https://news.ycombinator.com/item?id=7994720).
-- Well-implemented: Built upon the right things, including [Java NIO2 File API](https://docs.oracle.com/javase/8/docs/api/java/nio/file/package-summary.html) and [LiveData](https://developer.android.com/topic/libraries/architecture/livedata).
+### Engineering
+- Releases are built by CI as **100% F-Droid-pure** APKs (every nonfree dependency stripped exactly like the official F-Droid recipe), signed with a maintainer key, named `MuDoFiles-v1.0.x-release.apk` where `x` is the build count, and published automatically with per-version changelogs.
+- Upstream changes are **merged automatically every Monday 02:00 (Beijing time)**, keeping all MuDoFiles features; conflicts fail the sync visibly instead of silently overwriting.
+- Every push runs an **emulator startup smoke test** that installs and launches the app and fails the pipeline on any crash.
 
-## Why Material Files?
+## Download
 
-Because I like Material Design, and clean Material Design.
+Get the latest APK from [Releases](https://github.com/register4bbs/MuDoFiles/releases).
 
-There are already a handful of powerful file managers, but most of them just aren't Material Design. And even among the ones with Material Design, they usually have various minor design flaws (layout, alignment, padding, icon, font, etc) across the app which makes me uncomfortable, while still being minor enough so that not everybody would care to fix it. So I had to create my own.
+## Building
 
-Because I want an open source file manager.
-
-Most of the popular and reliable file managers are just closed source, and I sometimes use them to view and modify files that require root access. But deep down inside, I just feel uneasy with giving any closed source app the root access to my device. After all, that means giving literally full access to my device, which stays with me every day and stores my own information, and what apps do with such access merely depends on their good intent.
-
-Because I want a file manager that is implemented the right way.
-
-- This app implemented [Java NIO2 File API](https://docs.oracle.com/javase/8/docs/api/java/nio/file/package-summary.html) as its backend, instead of inventing a custom model for file information/operations, which often gets coupled with UI logic and grows into a mixture of everything ([example](https://github.com/TeamAmaze/AmazeFileManager/blob/master/app/src/main/java/com/amaze/filemanager/filesystem/HybridFile.java)). On the contrary, a decoupled backend allows cleaner code (which means less bugs), and easier addition of support for other file systems.
-
-- This app doesn't use `java.io.File` or parse the output of `ls`, but built bindings to Linux syscalls to properly access the file system. `java.io.File` is an old API missing many features, and just can't handle things like symbolic links correctly, which is the reason why many people rather parse `ls` instead. However parsing the output `ls` is not only slow, but also [unreliable](https://news.ycombinator.com/item?id=7994720), which made [Cabinet](https://github.com/aminb/cabinet/blob/master/app/src/main/java/com/afollestad/cabinet/file/root/LsParser.java) broken on newer Android versions. By virtue of using Linux syscalls, this app is able to be fast and smooth, and handle advanced things like Linux permissions, symbolic links and even SELinux context. It can also handle file names with invalid UTF-8 encoding because paths are not naively stored as Java `String`s, which most file managers does and fails during file operation.
-
-- This app built its frontend upon modern `ViewModel` and `LiveData` which enables a clear code structure and support for rotation. It also properly handles things like errors during file operation, file conflicts and foreground/background state.
-
-In a word, this app tries to follow the best practices on Android and do the right thing, while keeping its source code clean and maintainable.
-
-Because I know people can do it right.
-
-[Nautilus](https://wiki.gnome.org/Apps/Files) is a beautifully-designed and user-friendly file manager on Linux desktop, and it's fully Linux-aware. [Phonograph](https://github.com/kabouzeid/Phonograph) is an open source Material Design music player app (which I've been using for years), and it has just the right Material Design and implementation.
-
-So, it's time for yet another Android file manager.
-
-## Inclusion in custom ROMs
-
-Thank you if you choose to include Material Files in your custom ROM! However since I've received several user complaints due to improper inclusion, I'd like to offer some suggestions on including this app properly for the good of end users:
-
-- Please don't replace the AOSP [DocumentsUI](https://android.googlesource.com/platform/packages/apps/DocumentsUI/) app with this app. This app is not designed to replace DocumentsUI and can't handle a number of functionalities in DocumentsUI - in fact, it relies on DocumentsUI to do things like granting external SD card access.
-
-- Please make sure this app can be uninstalled or at least disabled. Some users may not want this app for a variety of reasons, and get very upset when they can't remove it.
-
-- Please avoid conflict with the Play/F-Droid version of this app. App stores cannot update apps signed with a different certificate, so you can either ship an APK that's signed by me (or F-Droid) so that users will be able to update it on Play/F-Droid, or fork this project and rename the package name when you need to sign the APK with a different certificate and potentially making other changes.
+Requires JDK 17+ and an Android SDK (compileSdk 37, NDK 30). `./gradlew assembleDebug` builds a debug APK. Release signing reads `STORE_FILE` / `STORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD` (see `signing.properties.example`).
 
 ## License
 
     Copyright (C) 2018 Hai Zhang
+    Copyright (C) 2026 register4bbs (MuDoFiles modifications)
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -82,3 +66,5 @@ Thank you if you choose to include Material Files in your custom ROM! However si
 
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+The full upstream license text in [LICENSE](LICENSE) is unmodified. MuDoFiles renames the application and its package (`io.github.register4bbs.modufiles`) as the upstream README recommends for forks signed with a different certificate.

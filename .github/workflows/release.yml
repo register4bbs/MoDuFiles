@@ -87,15 +87,33 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view ${{ steps.version.outputs.tag }} --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload ${{ steps.version.outputs.tag }} \
+          TAG="${{ steps.version.outputs.tag }}"
+          VERSION_NAME="${{ steps.version.outputs.version_name }}"
+          git fetch --tags --quiet origin || true
+          # Release notes = changelog since the previous release tag.
+          PREV_TAG=$(git tag --sort=-v:refname | grep -v "^${TAG}$" | head -n1 || true)
+          {
+            echo "## MuDoFiles v${VERSION_NAME}"
+            echo
+            if [ -n "$PREV_TAG" ]; then
+              echo "Changelog since ${PREV_TAG}:"
+              echo
+              git log --no-merges --pretty=format:'- %s' "${PREV_TAG}..HEAD"
+              echo
+              echo
+            fi
+            echo "F-Droid 纯净构建（无谷歌框架依赖），由 modufiles 密钥签名。"
+          } > release-notes.md
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
+            gh release upload "$TAG" \
               ${{ steps.version.outputs.apk_name }} --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create ${{ steps.version.outputs.tag }} \
+            gh release create "$TAG" \
               ${{ steps.version.outputs.apk_name }} \
               --repo "$GITHUB_REPOSITORY" \
-              --title "MuDoFiles v${{ steps.version.outputs.version_name }}" \
-              --notes "MuDoFiles v${{ steps.version.outputs.version_name }}，F-Droid 纯净构建（已剥离所有非自由依赖），由 modufiles 签名。"
+              --title "MuDoFiles v${VERSION_NAME}" \
+              --notes-file release-notes.md
           fi
 
       - name: Commit build count
