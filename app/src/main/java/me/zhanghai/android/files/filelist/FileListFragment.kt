@@ -594,8 +594,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 .filter { it != path }
                 .toMutableList()
             openedDirectories.add(0, path)
-            Settings.OPENED_DIRECTORIES.value =
+            Settings.OPENED_DIRECTORIES.putValue(
                 openedDirectories.take(OPENED_DIRECTORIES_LIMIT)
+            )
         }
     }
 

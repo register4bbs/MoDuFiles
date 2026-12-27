@@ -379,7 +379,7 @@ private class OpenedDirectoryItem(
     override fun onOverflowAction(listener: Listener) {
         Settings.OPENED_DIRECTORIES.valueCompat
             .filter { it != directory }
-            .let { Settings.OPENED_DIRECTORIES.value = it }
+            .let { Settings.OPENED_DIRECTORIES.putValue(it) }
     }
 }
 

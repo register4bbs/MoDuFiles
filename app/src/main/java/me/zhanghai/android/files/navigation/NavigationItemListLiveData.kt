@@ -7,6 +7,7 @@ package me.zhanghai.android.files.navigation
 
 import androidx.lifecycle.MediatorLiveData
 import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.storage.ServerConnections
 import me.zhanghai.android.files.storage.StorageVolumeListLiveData
 
 object NavigationItemListLiveData : MediatorLiveData<List<NavigationItem?>>() {
