@@ -63,9 +63,20 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ./gradlew assembleRelease \
+          # Maven Central occasionally answers 429 Too Many Requests when several workflows
+          # start at once; retry a few times before declaring failure.
+          attempt=1
+          until ./gradlew assembleRelease \
             -PmudofilesVersionName=${{ steps.version.outputs.version_name }} \
-            -PmudofilesVersionCode=${{ steps.version.outputs.version_code }}
+            -PmudofilesVersionCode=${{ steps.version.outputs.version_code }}; do
+            if [ "$attempt" -ge 3 ]; then
+              echo "Build failed after $attempt attempts"
+              exit 1
+            fi
+            echo "Build attempt $attempt failed (possible dependency rate limiting); retrying in 90s..."
+            attempt=$((attempt + 1))
+            sleep 90
+          done
 
       - name: Clean up keystore
         if: always()
