@@ -6,9 +6,8 @@
 package me.zhanghai.android.files.util
 
 /**
- * "Rename by app info" naming logic (derived from MoDuBox's ApkSmartName, but following
- * MoDoFiles' release APK naming convention): `应用名-v版本名-release.apk`, e.g.
- * `地图-v3.17.891-release.apk`.
+ * "Rename by app info" naming logic (derived from MoDuBox's ApkSmartName, following MoDoFiles'
+ * release naming style): `应用名-v版本名.apk`, e.g. `地图-v3.17.891.apk`.
  */
 object ApkSmartRename {
 
@@ -28,10 +27,9 @@ object ApkSmartRename {
     }
 
     /**
-     * Builds the new file name (including `.apk`) in the MoDoFiles release format
-     * `label-vversion-release.apk`. Returns null when [label] or [versionName] is blank after
-     * sanitizing. Conflicts get ` (2)`, ` (3)`… appended; the total length is capped and the
-     * `.apk` suffix is always preserved.
+     * Builds the new file name (including `.apk`) in the format `label-vversion.apk`. Returns
+     * null when [label] or [versionName] is blank after sanitizing. Conflicts get ` (2)`,
+     * ` (3)`… appended; the total length is capped and the `.apk` suffix is always preserved.
      */
     fun build(label: String?, versionName: String?, exists: (String) -> Boolean): String? {
         val app = label?.let(::sanitize).orEmpty()
@@ -39,7 +37,7 @@ object ApkSmartRename {
         // If sanitizing left nothing but underscores, the original fields were junk: treat as
         // missing, like MoDuBox does.
         if (app.isEmpty() || version.isEmpty() || app.all { it == '_' }) return null
-        val base = "$app-v$version-release"
+        val base = "$app-v$version"
         var candidate = "${truncateTo(base, MAX_TOTAL_LEN - SUFFIX.length)}$SUFFIX"
         var index = 2
         while (exists(candidate)) {
