@@ -97,13 +97,13 @@ internal object ForeignCopyMove {
                 val sourceSize = sourceAttributes.size()
                 val partPath = getResumePartPath(target)
                 var resumeOffset = 0L
-                var usingPart = false
+                var usingPart: Path? = null
                 if (partPath != null && sourceSize > 0) {
                     try {
                         val partSize = partPath.size(LinkOption.NOFOLLOW_LINKS)
                         if (partSize > 0 && partSize < sourceSize) {
                             resumeOffset = partSize
-                            usingPart = true
+                            usingPart = partPath
                         } else {
                             // Stale or complete part file; it cannot be resumed.
                             partPath.deleteIfExists()
@@ -119,15 +119,16 @@ internal object ForeignCopyMove {
                 } else {
                     emptyArray()
                 }
+                val activePartPath = usingPart
                 source.newInputStream(*openOptions).use { inputStream ->
-                    if (usingPart) {
+                    if (activePartPath != null) {
                         // Position the source stream at the offset the part file ends at, and
                         // count the already transferred bytes into the progress.
                         skipFully(inputStream, resumeOffset)
                         copyOptions.progressListener?.invoke(resumeOffset)
                     }
-                    val outputStream = if (usingPart) {
-                        partPath.newOutputStream(
+                    val outputStream = if (activePartPath != null) {
+                        activePartPath.newOutputStream(
                             StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                             StandardOpenOption.APPEND
                         )
@@ -148,10 +149,7 @@ internal object ForeignCopyMove {
                             outputStream.close()
                         } finally {
                             if (!successful) {
-                                if (usingPart) {
-                                    // Keep the part file so that a future attempt can resume
-                                    // from here. The target itself hasn't been touched.
-                                } else {
+                                if (activePartPath == null) {
                                     try {
                                         target.deleteIfExists()
                                     } catch (e: IOException) {
@@ -159,17 +157,20 @@ internal object ForeignCopyMove {
                                     } catch (e: UnsupportedOperationException) {
                                         e.printStackTrace()
                                     }
+                                } else {
+                                    // Keep the part file so that a future attempt can resume
+                                    // from here. The target itself hasn't been touched.
                                 }
-                            } else if (usingPart) {
+                            } else if (activePartPath != null) {
                                 // Move the finished part file into place.
                                 try {
-                                    partPath.moveTo(target, LinkOption.NOFOLLOW_LINKS)
+                                    activePartPath.moveTo(target, LinkOption.NOFOLLOW_LINKS)
                                 } catch (e: Exception) {
                                     e.printStackTrace()
                                     // Fallback: stream the part file into the target.
                                     var moved = false
                                     try {
-                                        partPath.newInputStream().use { partInputStream ->
+                                        activePartPath.newInputStream().use { partInputStream ->
                                             target.newOutputStream(
                                                 StandardOpenOption.CREATE_NEW,
                                                 StandardOpenOption.WRITE
@@ -181,14 +182,10 @@ internal object ForeignCopyMove {
                                     } catch (e2: IOException) {
                                         e.addSuppressed(e2)
                                     }
-                                    if (moved) {
-                                        try {
-                                            partPath.deleteIfExists()
-                                        } catch (ignored: IOException) {}
-                                    } else {
-                                        try {
-                                            partPath.deleteIfExists()
-                                        } catch (ignored: IOException) {}
+                                    try {
+                                        activePartPath.deleteIfExists()
+                                    } catch (ignored: IOException) {}
+                                    if (!moved) {
                                         throw e
                                     }
                                 }
