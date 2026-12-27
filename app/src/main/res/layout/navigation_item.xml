@@ -7,6 +7,7 @@
 
 <me.zhanghai.android.files.ui.CheckableForegroundLinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/itemLayout"
     android:layout_width="match_parent"
     android:layout_height="?listPreferredItemHeightSmall"
@@ -19,6 +20,16 @@
         android:layout_height="wrap_content"
         android:duplicateParentState="true"
         android:scaleType="centerCrop" />
+
+    <View
+        android:id="@+id/connectedDot"
+        android:layout_width="8dp"
+        android:layout_height="8dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
+        android:background="@drawable/connected_dot"
+        android:duplicateParentState="true"
+        android:visibility="gone" />
 
     <LinearLayout
         android:id="@+id/textLayout"
@@ -44,4 +55,14 @@
             android:ellipsize="end"
             android:maxLines="1" />
     </LinearLayout>
+
+    <ImageView
+        android:id="@+id/overflowImage"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:scaleType="centerCrop"
+        android:src="@drawable/more_vertical_icon_white_24dp"
+        android:visibility="gone"
+        app:tint="?colorControlNormal" />
 </me.zhanghai.android.files.ui.CheckableForegroundLinearLayout>

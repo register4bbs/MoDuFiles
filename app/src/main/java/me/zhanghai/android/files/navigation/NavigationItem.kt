@@ -26,9 +26,26 @@ abstract class NavigationItem {
 
     open fun isChecked(listener: Listener): Boolean = false
 
+    /**
+     * Whether the item is currently connected (e.g. a remote server with a live connection).
+     * A green dot is shown in the navigation list when this returns true.
+     */
+    open fun isConnected(): Boolean = false
+
+    /** The overflow (three dots) menu action for this item; null means no overflow menu. */
+    open val overflowAction: OverflowAction?
+        get() = null
+
+    open fun onOverflowAction(listener: Listener) {}
+
     abstract fun onClick(listener: Listener)
 
     open fun onLongClick(listener: Listener): Boolean = false
+
+    enum class OverflowAction {
+        DISCONNECT,
+        CLOSE
+    }
 
     interface Listener {
         val currentPath: Path

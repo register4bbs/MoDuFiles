@@ -17,8 +17,10 @@ import android.view.ViewGroup
 import androidx.annotation.Px
 import androidx.annotation.StyleRes
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePaddingRelative
+import androidx.appcompat.widget.PopupMenu
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
@@ -235,6 +237,29 @@ class NavigationListAdapter(
                 binding.iconImage.setImageDrawable(item.getIcon(binding.iconImage.context))
                 binding.titleText.text = item.getTitle(binding.titleText.context)
                 binding.subtitleText.text = item.getSubtitle(binding.subtitleText.context)
+                binding.connectedDot.isVisible = item.isConnected()
+                val overflowAction = item.overflowAction
+                if (overflowAction != null) {
+                    binding.overflowImage.isVisible = true
+                    binding.overflowImage.setOnClickListener { view ->
+                        val context = view.context
+                        val popupMenu = PopupMenu(context, view)
+                        popupMenu.menu.add(
+                            when (overflowAction) {
+                                NavigationItem.OverflowAction.DISCONNECT ->
+                                    R.string.navigation_overflow_disconnect
+                                NavigationItem.OverflowAction.CLOSE -> R.string.close
+                            }
+                        ).setOnMenuItemClickListener {
+                            item.onOverflowAction(listener)
+                            true
+                        }
+                        popupMenu.show()
+                    }
+                } else {
+                    binding.overflowImage.isVisible = false
+                    binding.overflowImage.setOnClickListener(null)
+                }
             }
             ViewType.DIVIDER -> {}
         }

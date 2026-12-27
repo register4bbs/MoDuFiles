@@ -130,6 +130,27 @@ object Client {
         synchronized(clientPool) {
             clientPool.getOrPut(authority) { mutableListOf() } += client
         }
+        me.zhanghai.android.files.storage.ServerConnections.notifyChanged()
+    }
+
+    /**
+     * Whether there is any pooled (idle but still connected) client for [authority], used by the
+     * navigation drawer to show the connection state.
+     */
+    fun hasClient(authority: Authority): Boolean = synchronized(clientPool) {
+        clientPool[authority]?.any { it.isConnected } == true
+    }
+
+    /** Disconnects and drops all pooled clients for [authority]. */
+    fun disconnectAll(authority: Authority) {
+        val pooledClients = synchronized(clientPool) { clientPool.remove(authority) }
+        pooledClients?.forEach { client ->
+            try {
+                closeClient(client)
+            } catch (e: IOException) {
+                e.printStackTrace()
+            }
+        }
     }
 
     private fun closeClient(client: FTPClient) {

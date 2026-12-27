@@ -79,9 +79,24 @@ object Client {
                     }
                     .build()
                 clients[authority] = client
+                me.zhanghai.android.files.storage.ServerConnections.notifyChanged()
             }
             return client
         }
+    }
+
+    /**
+     * Whether there is a pooled client for [authority], used by the navigation drawer to show
+     * the connection state.
+     */
+    fun hasClient(authority: Authority): Boolean = synchronized(clients) {
+        clients.containsKey(authority)
+    }
+
+    /** Drops the pooled client and connection pool for [authority]. */
+    fun disconnectAll(authority: Authority) {
+        val client = synchronized(clients) { clients.remove(authority) }
+        client?.connectionPool?.evictAll()
     }
 
     @Throws(DavException::class)

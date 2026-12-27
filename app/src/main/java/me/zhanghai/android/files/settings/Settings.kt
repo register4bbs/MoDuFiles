@@ -32,6 +32,13 @@ object Settings {
             listOf(FileSystemRoot(null, true), PrimaryStorageVolume(null, true))
         )
 
+    /** Locally opened directories shown in the navigation drawer, most recent first. */
+    val OPENED_DIRECTORIES: SettingLiveData<List<Path>> =
+        ParcelValueSettingLiveData(
+            R.string.pref_key_opened_directories,
+            emptyList()
+        )
+
     val FILE_LIST_DEFAULT_DIRECTORY: SettingLiveData<Path> =
         ParcelValueSettingLiveData(
             R.string.pref_key_file_list_default_directory,

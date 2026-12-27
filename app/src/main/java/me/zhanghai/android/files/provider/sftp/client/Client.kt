@@ -257,8 +257,23 @@ object Client {
             }
             client = sshClient.newSFTPClient()
             clients[authority] = client
+            me.zhanghai.android.files.storage.ServerConnections.notifyChanged()
             return client
         }
+    }
+
+    /**
+     * Whether there is a live client for [authority], used by the navigation drawer to show the
+     * connection state.
+     */
+    fun hasClient(authority: Authority): Boolean = synchronized(clients) {
+        clients[authority]?.sftpEngine?.subsystem?.isOpen == true
+    }
+
+    /** Disconnects and drops the client for [authority]. */
+    fun disconnectAll(authority: Authority) {
+        val client = synchronized(clients) { clients.remove(authority) }
+        client?.closeSafe()
     }
 
     interface Path {

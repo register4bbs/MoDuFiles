@@ -587,6 +587,16 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private fun onCurrentPathChanged(path: Path) {
         updateOverlayToolbar()
         updateBottomToolbar()
+        if (path.isLinuxPath) {
+            // Record locally opened directories so that they show up in the navigation drawer
+            // (with a close action), most recent first.
+            val openedDirectories = Settings.OPENED_DIRECTORIES.valueCompat
+                .filter { it != path }
+                .toMutableList()
+            openedDirectories.add(0, path)
+            Settings.OPENED_DIRECTORIES.value =
+                openedDirectories.take(OPENED_DIRECTORIES_LIMIT)
+        }
     }
 
     private fun onSearchViewExpandedChanged(expanded: Boolean) {
@@ -1685,6 +1695,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             "me.zhanghai.android.files.intent.action.VIEW_DOWNLOADS"
 
         private const val IMAGE_VIEWER_ACTIVITY_PATH_LIST_SIZE_MAX = 1000
+
+        private const val OPENED_DIRECTORIES_LIMIT = 10
     }
 
     private class RequestAllFilesAccessContract : ActivityResultContract<Unit, Boolean>() {

@@ -28,8 +28,13 @@ import me.zhanghai.android.files.settings.SettingsActivity
 import me.zhanghai.android.files.settings.StandardDirectoryListActivity
 import me.zhanghai.android.files.storage.AddStorageDialogActivity
 import me.zhanghai.android.files.storage.FileSystemRoot
+import me.zhanghai.android.files.storage.FtpServer
+import me.zhanghai.android.files.storage.SftpServer
+import me.zhanghai.android.files.storage.SmbServer
 import me.zhanghai.android.files.storage.Storage
 import me.zhanghai.android.files.storage.StorageVolumeListLiveData
+import me.zhanghai.android.files.storage.ServerConnections
+import me.zhanghai.android.files.storage.WebDavServer
 import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.isMounted
 import me.zhanghai.android.files.util.putArgs
@@ -48,6 +53,11 @@ val navigationItems: List<NavigationItem?>
                 addAll(storageVolumeItems)
             }
             add(AddStorageItem())
+            val openedDirectoryItems = openedDirectoryItems
+            if (openedDirectoryItems.isNotEmpty()) {
+                add(null)
+                addAll(openedDirectoryItems)
+            }
             val standardDirectoryItems = standardDirectoryItems
             if (standardDirectoryItems.isNotEmpty()) {
                 add(null)
@@ -68,6 +78,10 @@ private val storageItems: List<NavigationItem>
         Settings.STORAGES.valueCompat.filter { it.isVisible }.map {
             if (it.path != null) PathStorageItem(it) else IntentStorageItem(it)
         }
+
+private val openedDirectoryItems: List<NavigationItem>
+    @Size(min = 0)
+    get() = Settings.OPENED_DIRECTORIES.valueCompat.map { OpenedDirectoryItem(it) }
 
 private abstract class PathItem(val path: Path) : NavigationItem() {
     override fun isChecked(listener: Listener): Boolean = listener.currentPath == path
@@ -95,6 +109,20 @@ private class PathStorageItem(
     override val iconRes: Int
         @DrawableRes
         get() = storage.iconRes
+
+    private val isServer: Boolean
+        get() = storage is FtpServer || storage is SftpServer || storage is SmbServer ||
+            storage is WebDavServer
+
+    override fun isConnected(): Boolean =
+        isServer && ServerConnections.isConnected(storage)
+
+    override val overflowAction: NavigationItem.OverflowAction?
+        get() = if (isServer) NavigationItem.OverflowAction.DISCONNECT else null
+
+    override fun onOverflowAction(listener: Listener) {
+        ServerConnections.disconnect(storage)
+    }
 
     override fun getTitle(context: Context): String = storage.getName(context)
 
@@ -331,8 +359,31 @@ private val bookmarkDirectoryItems: List<NavigationItem>
     @Size(min = 0)
     get() = Settings.BOOKMARK_DIRECTORIES.valueCompat.map { BookmarkDirectoryItem(it) }
 
-private class BookmarkDirectoryItem(
-    private val bookmarkDirectory: BookmarkDirectory
+private class OpenedDirectoryItem(
+    private val directory: Path
+) : PathItem(directory) {
+    override val id: Long
+        get() = directory.hashCode().toLong()
+
+    @DrawableRes
+    override val iconRes: Int = R.drawable.directory_icon_white_24dp
+
+    override fun getTitle(context: Context): String =
+        directory.fileName?.toString() ?: directory.toString()
+
+    override fun getSubtitle(context: Context): String? = directory.toString()
+
+    override val overflowAction: NavigationItem.OverflowAction?
+        get() = NavigationItem.OverflowAction.CLOSE
+
+    override fun onOverflowAction(listener: Listener) {
+        Settings.OPENED_DIRECTORIES.valueCompat
+            .filter { it != directory }
+            .let { Settings.OPENED_DIRECTORIES.value = it }
+    }
+}
+
+private class BookmarkDirectoryItem(    private val bookmarkDirectory: BookmarkDirectory
 ) : PathItem(bookmarkDirectory.path) {
     // We cannot simply use super.getId() because different bookmark directories may have
     // the same path.

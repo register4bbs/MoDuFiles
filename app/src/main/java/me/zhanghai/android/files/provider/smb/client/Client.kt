@@ -625,8 +625,23 @@ object Client {
             //}
             }!!
             sessions[authority] = session
+            me.zhanghai.android.files.storage.ServerConnections.notifyChanged()
             return session
         }
+    }
+
+    /**
+     * Whether there is a live session for [authority], used by the navigation drawer to show the
+     * connection state.
+     */
+    fun hasClient(authority: Authority): Boolean = synchronized(sessions) {
+        sessions[authority]?.connection?.isConnected == true
+    }
+
+    /** Disconnects and drops the session for [authority]. */
+    fun disconnectAll(authority: Authority) {
+        val session = synchronized(sessions) { sessions.remove(authority) }
+        session?.connection?.closeSafe()
     }
 
     @Throws(ClientException::class)

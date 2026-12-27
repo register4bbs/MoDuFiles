@@ -811,6 +811,7 @@
     <string name="transfer_progress_eta_hours_format">%1$d h %2$d min left</string>
     <string name="transfer_progress_eta_minutes_format">%1$d min %2$d s left</string>
     <string name="transfer_progress_eta_seconds_format">%1$d s left</string>
+    <string name="navigation_overflow_disconnect">Disconnect</string>
 
     <string name="shortcut_downloads_title" translatable="false">@string/navigation_standard_directory_downloads</string>
     <string name="shortcut_ftp_server_title" translatable="false">@string/ftp_server_title</string>

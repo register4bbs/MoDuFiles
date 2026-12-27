@@ -651,4 +651,5 @@
     <string name="transfer_progress_eta_hours_format">剩余 %1$d 小时 %2$d 分</string>
     <string name="transfer_progress_eta_minutes_format">剩余 %1$d 分 %2$d 秒</string>
     <string name="transfer_progress_eta_seconds_format">剩余 %1$d 秒</string>
+    <string name="navigation_overflow_disconnect">断开连接</string>
 </resources>
