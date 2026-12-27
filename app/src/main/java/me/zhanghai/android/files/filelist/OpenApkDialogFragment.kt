@@ -17,7 +17,6 @@ import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.asFileSize
-import me.zhanghai.android.files.file.formatHumanReadable
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.util.ParcelableArgs
 import me.zhanghai.android.files.util.args

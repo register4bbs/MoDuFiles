@@ -111,6 +111,7 @@ import me.zhanghai.android.files.util.ParcelableArgs
 import me.zhanghai.android.files.util.Stateful
 import me.zhanghai.android.files.util.Success
 import me.zhanghai.android.files.util.addOnBackPressedCallback
+import me.zhanghai.android.files.util.args
 import me.zhanghai.android.files.provider.common.exists
 import me.zhanghai.android.files.util.asFileName
 import me.zhanghai.android.files.util.asFileNameOrNull
@@ -917,7 +918,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             val isCurrentPathReadOnly = viewModel.currentPath.fileSystem.isReadOnly
             menu.findItem(R.id.action_archive).isVisible = !isCurrentPathReadOnly
             menu.findItem(R.id.action_rename_by_app_info).isVisible =
-                files.size == 1 && files.single().isApk
+                files.size == 1 && files.single().mimeType.isApk
         }
         if (!overlayActionMode.isActive) {
             binding.appBarLayout.setExpanded(true)

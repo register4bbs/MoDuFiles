@@ -8,6 +8,7 @@ package me.zhanghai.android.files.provider.sftp.client
 import java.security.MessageDigest
 import java.security.PublicKey
 import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.util.valueCompat
 import net.schmizz.sshj.transport.verification.HostKeyVerifier
 
 /**
@@ -22,7 +23,7 @@ class TofuHostKeyVerifier(
     private val port: Int
 ) : HostKeyVerifier {
 
-    override fun verify(hostname: String?, port: Int?, publicKey: PublicKey?): Boolean {
+    override fun verify(hostname: String?, port: Int, publicKey: PublicKey?): Boolean {
         if (publicKey == null) {
             return false
         }
@@ -45,7 +46,7 @@ class TofuHostKeyVerifier(
         }
     }
 
-    override fun findExistingAlgorithms(hostname: String?, port: Int?): List<String> =
+    override fun findExistingAlgorithms(hostname: String?, port: Int): List<String> =
         emptyList()
 
     private fun fingerprintOf(publicKey: PublicKey): String =

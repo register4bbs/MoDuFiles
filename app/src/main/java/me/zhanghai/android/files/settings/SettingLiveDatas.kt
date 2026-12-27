@@ -274,7 +274,7 @@ class ResourceIdSettingLiveData(
     }
 }
 
-class ParcelValueSettingLiveData<T>(
+open class ParcelValueSettingLiveData<T>(
     nameSuffix: String?,
     @StringRes keyRes: Int,
     keySuffix: String?,
