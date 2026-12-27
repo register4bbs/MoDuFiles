@@ -28,6 +28,8 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.os.AsyncTask
+import java8.nio.file.LinkOption
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,6 +60,7 @@ import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.app.clipboardManager
+import me.zhanghai.android.files.app.mainExecutor
 import me.zhanghai.android.files.compat.checkSelfPermissionCompat
 import me.zhanghai.android.files.compat.setGroupDividerEnabledCompat
 import me.zhanghai.android.files.databinding.FileListFragmentAppBarIncludeBinding
@@ -102,12 +105,13 @@ import me.zhanghai.android.files.ui.ThemedFastScroller
 import me.zhanghai.android.files.ui.ToolbarActionMode
 import me.zhanghai.android.files.util.DebouncedRunnable
 import me.zhanghai.android.files.util.Failure
+import me.zhanghai.android.files.util.ApkSmartRename
 import me.zhanghai.android.files.util.Loading
 import me.zhanghai.android.files.util.ParcelableArgs
 import me.zhanghai.android.files.util.Stateful
 import me.zhanghai.android.files.util.Success
 import me.zhanghai.android.files.util.addOnBackPressedCallback
-import me.zhanghai.android.files.util.args
+import me.zhanghai.android.files.provider.common.exists
 import me.zhanghai.android.files.util.asFileName
 import me.zhanghai.android.files.util.asFileNameOrNull
 import me.zhanghai.android.files.util.checkSelfPermission
@@ -912,6 +916,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             menu.findItem(R.id.action_extract).isVisible = areAllFilesArchiveFiles
             val isCurrentPathReadOnly = viewModel.currentPath.fileSystem.isReadOnly
             menu.findItem(R.id.action_archive).isVisible = !isCurrentPathReadOnly
+            menu.findItem(R.id.action_rename_by_app_info).isVisible =
+                files.size == 1 && files.single().isApk
         }
         if (!overlayActionMode.isActive) {
             binding.appBarLayout.setExpanded(true)
@@ -965,6 +971,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 shareFiles(viewModel.selectedFiles)
                 true
             }
+            R.id.action_rename_by_app_info -> {
+                renameFileByAppInfo(viewModel.selectedFiles.single())
+                true
+            }
             R.id.action_select_all -> {
                 selectAllFiles()
                 true
@@ -974,6 +984,37 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private fun onOverlayActionModeFinished() {
         viewModel.clearSelectedFiles()
+    }
+
+    /**
+     * Renames a local .apk file by its app info in the MoDoFiles release naming format
+     * `应用名-v版本名-release.apk` (derived from MoDuBox's "rename by app info").
+     */
+    private fun renameFileByAppInfo(file: FileItem) {
+        val path = file.path
+        if (!path.isLinuxPath) {
+            showToast(R.string.file_rename_by_app_info_local_only)
+            return
+        }
+        AsyncTask.execute {
+            val packageManager = requireContext().packageManager
+            val packageArchiveInfo = packageManager.getPackageArchiveInfo(
+                path.toFile().absolutePath, 0
+            )
+            val applicationInfo = packageArchiveInfo?.applicationInfo
+            val label = applicationInfo?.loadLabel(packageManager)?.toString()
+            val versionName = packageArchiveInfo?.versionName
+            val newName = ApkSmartRename.build(label, versionName) { candidate ->
+                path.resolveSibling(candidate).exists(LinkOption.NOFOLLOW_LINKS)
+            }
+            mainExecutor.execute {
+                if (newName == null) {
+                    showToast(R.string.file_rename_by_app_info_no_app_info)
+                } else {
+                    FileJobService.rename(path, newName, requireContext())
+                }
+            }
+        }
     }
 
     private fun confirmReplaceFile(file: FileItem, setFileName: Boolean = true) {
@@ -1531,6 +1572,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     override fun closeNavigationDrawer() {
         binding.drawerLayout?.closeDrawer(GravityCompat.START)
+    }
+
+    override fun exitApp() {
+        val activity = requireActivity()
+        activity.finishAffinity()
+        activity.finishAndRemoveTask()
     }
 
     private fun ensureStorageAccess() {

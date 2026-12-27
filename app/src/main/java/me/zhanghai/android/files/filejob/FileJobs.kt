@@ -153,6 +153,15 @@ private const val PROGRESS_INTERVAL_MILLIS = 200L
 
 private const val NOTIFICATION_INTERVAL_MILLIS = 500L
 
+internal fun FileJob.postCompletionNotification(elapsedSeconds: Long) {
+    val notification = fileJobNotificationTemplate.createBuilder(service).apply {
+        setContentTitle(getString(R.string.file_job_completed_title))
+        setContentText(getString(R.string.file_job_completed_text_format, elapsedSeconds))
+        setAutoCancel(true)
+    }.build()
+    service.notificationManager.notify(id, notification)
+}
+
 private fun FileJob.showToast(textRes: Int, duration: Int = Toast.LENGTH_SHORT) {
     service.mainExecutorCompat.execute {
         service.showToast(textRes, duration)

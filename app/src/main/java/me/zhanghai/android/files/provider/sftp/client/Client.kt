@@ -9,6 +9,7 @@ import java8.nio.channels.SeekableByteChannel
 import me.zhanghai.android.files.provider.common.LocalWatchService
 import me.zhanghai.android.files.provider.common.NotifyEntryModifiedSeekableByteChannel
 import me.zhanghai.android.files.util.AddressResolver
+import me.zhanghai.android.files.util.valueCompat
 import me.zhanghai.android.files.util.closeSafe
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.sftp.FileAttributes
@@ -19,7 +20,6 @@ import net.schmizz.sshj.sftp.Response
 import net.schmizz.sshj.sftp.SFTPClient
 import net.schmizz.sshj.sftp.SFTPException
 import net.schmizz.sshj.transport.TransportException
-import net.schmizz.sshj.transport.verification.PromiscuousVerifier
 import net.schmizz.sshj.userauth.UserAuthException
 import java.io.IOException
 import java.util.Collections
@@ -238,10 +238,18 @@ object Client {
             }
             val authentication = authenticator.getAuthentication(authority)
                 ?: throw ClientException("No authentication found for $authority")
-            val sshClient = SSHClient().apply { addHostKeyVerifier(PromiscuousVerifier()) }
+            val sshClient = SSHClient().apply {
+                addHostKeyVerifier(TofuHostKeyVerifier(authority.host, authority.port))
+            }
             try {
-                // Prefer IPv4 addresses so that an unreachable IPv6 route won't stall connections.
-                sshClient.connect(AddressResolver.firstAddress(authority.host), authority.port)
+                // Address family preference is configurable (MoDuFTP-style IP mode).
+                sshClient.connect(
+                    AddressResolver.firstAddress(
+                        authority.host,
+                        me.zhanghai.android.files.settings.Settings.IP_MODE.valueCompat
+                    ),
+                    authority.port
+                )
             } catch (e: IOException) {
                 sshClient.closeSafe()
                 throw ClientException(e)

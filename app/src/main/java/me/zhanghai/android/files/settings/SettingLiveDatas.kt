@@ -18,6 +18,7 @@ import androidx.core.content.res.ResourcesCompat
 import me.zhanghai.android.files.app.appClassLoader
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.util.Base64
+import me.zhanghai.android.files.util.Cryptor
 import me.zhanghai.android.files.util.asBase64
 import me.zhanghai.android.files.util.getBoolean
 import me.zhanghai.android.files.util.getFloat
@@ -303,7 +304,7 @@ class ParcelValueSettingLiveData<T>(
         sharedPreferences.edit { putString(key, value?.toParcelBase64()?.value) }
     }
 
-    private fun Base64.toParcelValue(): T {
+    protected fun Base64.toParcelValue(): T {
         val bytes = toByteArray()
         return Parcel.obtain().use { parcel ->
             parcel.unmarshall(bytes, 0, bytes.size)
@@ -313,11 +314,46 @@ class ParcelValueSettingLiveData<T>(
         }
     }
 
-    private fun T.toParcelBase64(): Base64 {
+    protected fun T.toParcelBase64(): Base64 {
         val bytes = Parcel.obtain().use { parcel ->
             parcel.writeValue(this)
             parcel.marshall()
         }
         return bytes.toBase64()
+    }
+}
+
+/**
+ * Like [ParcelValueSettingLiveData], but the serialized value is encrypted at rest with an
+ * AES-256-GCM key held in Android Keystore (MoDuFTP-style credential protection). Values written
+ * by older versions are read as legacy plain text and get re-encrypted on the next write.
+ */
+class EncryptedParcelValueSettingLiveData<T>(
+    nameSuffix: String?,
+    @StringRes keyRes: Int,
+    keySuffix: String?,
+    private val defaultValue: T
+) : ParcelValueSettingLiveData<T>(nameSuffix, keyRes, keySuffix, defaultValue) {
+    constructor(@StringRes keyRes: Int, defaultValue: T) : this(null, keyRes, null, defaultValue)
+
+    override fun getValue(
+        sharedPreferences: SharedPreferences,
+        key: String,
+        defaultValue: T
+    ): T =
+        try {
+            sharedPreferences.getString(key, null)?.let { stored ->
+                Cryptor.decryptOrPlain(stored).asBase64().toParcelValue()
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        } ?: defaultValue
+
+    override fun putValue(sharedPreferences: SharedPreferences, key: String, value: T) {
+        val plainBase64 = value?.toParcelBase64()?.value
+        sharedPreferences.edit {
+            putString(key, plainBase64?.let { Cryptor.encrypt(it) })
+        }
     }
 }

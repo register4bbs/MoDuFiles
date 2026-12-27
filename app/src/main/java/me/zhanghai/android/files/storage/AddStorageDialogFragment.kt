@@ -14,6 +14,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.asExternalStorageUri
 import me.zhanghai.android.files.provider.document.resolver.ExternalStorageProviderHacks
+import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.finish
 import me.zhanghai.android.files.util.putArgs
@@ -26,7 +27,20 @@ class AddStorageDialogFragment : AppCompatDialogFragment() {
             .apply {
                 val items = STORAGE_TYPES.map { getString(it.first) }.toTypedArray<CharSequence>()
                 setItems(items) { _, which ->
-                    startActivitySafe(STORAGE_TYPES[which].second)
+                    val (titleRes, intent) = STORAGE_TYPES[which]
+                    if (titleRes == R.string.storage_add_storage_root) {
+                        // Show (or add) the Linux file system root storage.
+                        val storages = Settings.STORAGES.valueCompat
+                        val fileSystemRoot =
+                            storages.find { it is FileSystemRoot } as FileSystemRoot?
+                        if (fileSystemRoot != null) {
+                            Storages.replace(fileSystemRoot.copy(isVisible = true))
+                        } else {
+                            Storages.addOrReplace(FileSystemRoot(null, true))
+                        }
+                    } else {
+                        intent?.let { startActivitySafe(it) }
+                    }
                     finish()
                 }
             }
@@ -75,6 +89,7 @@ class AddStorageDialogFragment : AppCompatDialogFragment() {
                 StorageTransferActivity.createImportIntent(),
             R.string.storage_transfer_export_title to
                 StorageTransferActivity.createExportIntent(),
+            R.string.storage_add_storage_root to null,
         )
     }
 }

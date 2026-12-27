@@ -630,6 +630,19 @@
         <item>查看内容</item>
         <item>询问操作</item>
     </string-array>
+    <string name="settings_ip_mode_title">IP 地址模式</string>
+    <string-array name="settings_ip_mode_entries">
+        <item>IPv4 优先</item>
+        <item>仅 IPv4</item>
+        <item>仅 IPv6</item>
+        <item>系统默认</item>
+    </string-array>
+    <string-array name="pref_entry_values_ip_mode">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
     <string name="settings_show_pdf_thumbnail_pre_28_title">显示 PDF 文档缩略图</string>
     <string name="settings_show_pdf_thumbnail_pre_28_summary">可能导致应用在旧版 Android 上不稳定</string>
     <string name="settings_read_remote_files_for_thumbnail_title">读取远程文件以显示缩略图</string>
@@ -664,4 +677,19 @@
     <string name="storage_transfer_version_too_new">文件格式版本 %1$d 高于当前支持</string>
     <string name="storage_transfer_unknown_type">未知的服务器类型：%1$s</string>
     <string name="storage_transfer_no_servers">文件中没有服务器</string>
+    <string name="storage_add_storage_root">根目录</string>
+    <string name="navigation_exit">退出</string>
+    <string name="file_list_select_action_rename_by_app_info">按应用信息重命名</string>
+    <string name="file_rename_by_app_info_local_only">只有本地文件才能按应用信息重命名</string>
+    <string name="file_rename_by_app_info_no_app_info">读取不到应用名或版本名，未重命名</string>
+    <string name="file_open_apk_title">安卓安装包</string>
+    <string name="file_open_apk_info_name_format">应用名称：%1$s</string>
+    <string name="file_open_apk_info_version_format">版本：%1$s (%2$d)</string>
+    <string name="file_open_apk_info_size_format">大小：%1$s</string>
+    <string name="file_open_apk_info_package_format">包名：%1$s</string>
+    <string name="file_open_apk_info_installed_version_format">已安装版本：%1$s (%2$d)</string>
+    <string name="file_open_apk_version_same">此版本已安装</string>
+    <string name="file_open_apk_version_lower_warning">低于已安装版本，系统安装器可能直接拒绝</string>
+    <string name="file_job_completed_title">传输任务已完成</string>
+    <string name="file_job_completed_text_format">用时 %1$d 秒</string>
 </resources>

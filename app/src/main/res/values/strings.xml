@@ -790,6 +790,19 @@
         <item>View contents</item>
         <item>Ask what to do</item>
     </string-array>
+    <string name="settings_ip_mode_title">IP address mode</string>
+    <string-array name="settings_ip_mode_entries">
+        <item>Prefer IPv4</item>
+        <item>IPv4 only</item>
+        <item>IPv6 only</item>
+        <item>System default</item>
+    </string-array>
+    <string-array name="pref_entry_values_ip_mode">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
     <string name="settings_show_pdf_thumbnail_pre_28_title">Show thumbnail for PDF documents</string>
     <string name="settings_show_pdf_thumbnail_pre_28_summary">Might make the app unstable on older versions of Android</string>
     <string name="settings_read_remote_files_for_thumbnail_title">Read remote files for thumbnail</string>
@@ -824,6 +837,21 @@
     <string name="storage_transfer_version_too_new">File format version %1$d is newer than supported</string>
     <string name="storage_transfer_unknown_type">Unknown server type: %1$s</string>
     <string name="storage_transfer_no_servers">No servers found in the file</string>
+    <string name="storage_add_storage_root">Root</string>
+    <string name="navigation_exit">Exit</string>
+    <string name="file_list_select_action_rename_by_app_info">Rename by app info</string>
+    <string name="file_rename_by_app_info_local_only">Only local files can be renamed by app info</string>
+    <string name="file_rename_by_app_info_no_app_info">Cannot read the app name or version, file not renamed</string>
+    <string name="file_open_apk_title">Android package</string>
+    <string name="file_open_apk_info_name_format">App name: %1$s</string>
+    <string name="file_open_apk_info_version_format">Version: %1$s (%2$d)</string>
+    <string name="file_open_apk_info_size_format">Size: %1$s</string>
+    <string name="file_open_apk_info_package_format">Package name: %1$s</string>
+    <string name="file_open_apk_info_installed_version_format">Installed version: %1$s (%2$d)</string>
+    <string name="file_open_apk_version_same">This version is already installed</string>
+    <string name="file_open_apk_version_lower_warning">Lower than the installed version; the system installer may reject it</string>
+    <string name="file_job_completed_title">Transfer completed</string>
+    <string name="file_job_completed_text_format">Completed in %1$d s</string>
 
     <string name="shortcut_downloads_title" translatable="false">@string/navigation_standard_directory_downloads</string>
     <string name="shortcut_ftp_server_title" translatable="false">@string/ftp_server_title</string>

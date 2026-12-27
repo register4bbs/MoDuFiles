@@ -53,5 +53,8 @@ abstract class NavigationItem {
         fun navigateToRoot(path: Path)
         fun launchIntent(intent: Intent)
         fun closeNavigationDrawer()
+
+        /** Exits the app: stops transfers, disconnects servers and removes the task. */
+        fun exitApp() {}
     }
 }

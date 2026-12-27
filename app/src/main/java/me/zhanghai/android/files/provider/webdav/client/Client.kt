@@ -8,6 +8,7 @@ package me.zhanghai.android.files.provider.webdav.client
 import java8.nio.file.Path as Java8Path
 import okhttp3.Response as OkHttpResponse
 import me.zhanghai.android.files.util.AddressResolver
+import me.zhanghai.android.files.util.valueCompat
 import at.bitfire.dav4jvm.DavCollection
 import at.bitfire.dav4jvm.DavResource
 import at.bitfire.dav4jvm.HttpUtils
@@ -72,10 +73,12 @@ object Client {
                     .cookieJar(MemoryCookieJar())
                     .addNetworkInterceptor(authenticatorInterceptor)
                     .authenticator(authenticatorInterceptor)
-                    // Prefer IPv4 addresses so that an unreachable IPv6 route won't stall
-                    // connections.
+                    // Address family preference is configurable (MoDuFTP-style IP mode).
                     .dns { host ->
-                        AddressResolver.order(java.net.InetAddress.getAllByName(host).toList())
+                        AddressResolver.order(
+                            java.net.InetAddress.getAllByName(host).toList(),
+                            me.zhanghai.android.files.settings.Settings.IP_MODE.valueCompat
+                        )
                     }
                     .build()
                 clients[authority] = client

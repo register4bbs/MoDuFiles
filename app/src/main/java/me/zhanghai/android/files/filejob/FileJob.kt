@@ -18,8 +18,11 @@ abstract class FileJob {
 
     fun runOn(service: FileJobService) {
         this.service = service
+        val startedElapsedRealtime = android.os.SystemClock.elapsedRealtime()
+        var completed = false
         try {
             run()
+            completed = true
             // TODO: Toast
         } catch (e: InterruptedIOException) {
             // TODO
@@ -29,7 +32,15 @@ abstract class FileJob {
             service.showToast(e.toString())
         } finally {
             TransferProgressStore.remove(id)
-            service.notificationManager.cancel(id)
+            if (completed) {
+                // MoDoFiles change (modeled after MoDuFTP): keep a completion notification
+                // instead of silently removing the progress one.
+                postCompletionNotification(
+                    (android.os.SystemClock.elapsedRealtime() - startedElapsedRealtime) / 1000
+                )
+            } else {
+                service.notificationManager.cancel(id)
+            }
         }
     }
 

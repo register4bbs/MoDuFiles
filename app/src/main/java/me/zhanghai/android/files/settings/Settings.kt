@@ -24,12 +24,15 @@ import me.zhanghai.android.files.storage.Storage
 import me.zhanghai.android.files.theme.custom.ThemeColor
 import me.zhanghai.android.files.theme.night.NightMode
 import java.io.File
+import me.zhanghai.android.files.util.IpMode
 
 object Settings {
     val STORAGES: SettingLiveData<List<Storage>> =
-        ParcelValueSettingLiveData(
+        EncryptedParcelValueSettingLiveData(
             R.string.pref_key_storages,
-            listOf(FileSystemRoot(null, true), PrimaryStorageVolume(null, true))
+            // The Linux file system root is hidden by default: without root access most of its
+            // directories cannot be listed and only produce errors (MoDoFiles change).
+            listOf(FileSystemRoot(null, false), PrimaryStorageVolume(null, true))
         )
 
     /** Locally opened directories shown in the navigation drawer, most recent first. */
@@ -176,6 +179,24 @@ object Settings {
             R.string.pref_key_open_apk_default_action,
             R.string.pref_default_value_open_apk_default_action,
             OpenApkDefaultAction::class.java
+        )
+
+    val IP_MODE: SettingLiveData<IpMode> =
+        EnumSettingLiveData(
+            R.string.pref_key_ip_mode,
+            R.string.pref_default_value_ip_mode,
+            IpMode::class.java
+        )
+
+    /**
+     * Trust-on-first-use fingerprints for SFTP servers, keyed by "host:port" and valued by the
+     * hex SHA-256 fingerprint of the host key. A mismatch blocks the connection and clears the
+     * entry so that the next attempt re-establishes trust (like re-confirming in MoDuFTP).
+     */
+    val SFTP_HOST_KEY_FINGERPRINTS: SettingLiveData<Map<String, String>> =
+        ParcelValueSettingLiveData(
+            R.string.pref_key_sftp_host_key_fingerprints,
+            emptyMap()
         )
 
     val SHOW_PDF_THUMBNAIL_PRE_28: SettingLiveData<Boolean> = BooleanSettingLiveData(

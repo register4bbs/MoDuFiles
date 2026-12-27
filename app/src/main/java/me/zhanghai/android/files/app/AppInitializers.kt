@@ -8,14 +8,17 @@ package me.zhanghai.android.files.app
 import android.os.AsyncTask
 import android.os.Build
 import android.webkit.WebView
+import androidx.core.content.edit
 import jcifs.context.SingletonContext
 import me.zhanghai.android.files.BuildConfig
+import me.zhanghai.android.files.app.defaultSharedPreferences
 import me.zhanghai.android.files.coil.initializeCoil
 import me.zhanghai.android.files.filejob.fileJobNotificationTemplate
 import me.zhanghai.android.files.ftpserver.ftpServerServiceNotificationTemplate
 import me.zhanghai.android.files.hiddenapi.HiddenApi
 import me.zhanghai.android.files.provider.FileSystemProviders
 import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.storage.FileSystemRoot
 import me.zhanghai.android.files.storage.FtpServerAuthenticator
 import me.zhanghai.android.files.storage.SftpServerAuthenticator
 import me.zhanghai.android.files.storage.SmbServerAuthenticator
@@ -30,6 +33,7 @@ import me.zhanghai.android.files.provider.smb.client.Client as SmbClient
 import me.zhanghai.android.files.provider.webdav.client.Client as WebDavClient
 
 val appInitializers = listOf(
+    ::migrateFileSystemRootVisibility,
     ::disableHiddenApiChecks,
     ::initializeWebViewDebugging,
     ::initializeCoil,
@@ -40,6 +44,29 @@ val appInitializers = listOf(
     ::initializeNightMode,
     ::createNotificationChannels
 )
+
+/**
+ * MoDoFiles change: the Linux file system root ("根目录") is hidden by default because without
+ * root access it only produces permission errors. Hide it once for installs that upgraded from
+ * versions where it was visible by default; the user can still show it again via
+ * "Add storage" → "Root" or the storage edit dialog.
+ */
+private fun migrateFileSystemRootVisibility() {
+    val preferences = defaultSharedPreferences
+    if (preferences.getBoolean(PREF_MIGRATED_ROOT_HIDDEN, false)) {
+        return
+    }
+    val storages = Settings.STORAGES.valueCompat
+    val fileSystemRoot = storages.find { it is FileSystemRoot } as FileSystemRoot?
+    if (fileSystemRoot != null && fileSystemRoot.isVisible) {
+        Settings.STORAGES.putValue(
+            storages.map { if (it is FileSystemRoot) it.copy(isVisible = false) else it }
+        )
+    }
+    preferences.edit().putBoolean(PREF_MIGRATED_ROOT_HIDDEN, true).apply()
+}
+
+private const val PREF_MIGRATED_ROOT_HIDDEN = "mudofiles_migrated_root_hidden"
 
 private fun disableHiddenApiChecks() {
     HiddenApi.disableHiddenApiChecks()

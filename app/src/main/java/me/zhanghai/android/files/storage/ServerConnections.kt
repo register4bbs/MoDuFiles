@@ -8,6 +8,7 @@ package me.zhanghai.android.files.storage
 import android.os.AsyncTask
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.provider.ftp.client.Client as FtpClient
 import me.zhanghai.android.files.provider.sftp.client.Client as SftpClient
 import me.zhanghai.android.files.provider.smb.client.Client as SmbClient
@@ -40,6 +41,20 @@ object ServerConnections {
             is SmbServer -> SmbClient.disconnectAll(storage.authority)
             is WebDavServer -> WebDavClient.disconnectAll(storage.authority)
             else -> {}
+        }
+        notifyChanged()
+    }
+
+    /** Disconnects every connected server storage (MoDoFiles exit action). */
+    fun disconnectAll() {
+        Settings.STORAGES.valueCompat.forEach { storage ->
+            when (storage) {
+                is FtpServer -> FtpClient.disconnectAll(storage.authority)
+                is SftpServer -> SftpClient.disconnectAll(storage.authority)
+                is SmbServer -> SmbClient.disconnectAll(storage.authority)
+                is WebDavServer -> WebDavClient.disconnectAll(storage.authority)
+                else -> {}
+            }
         }
         notifyChanged()
     }

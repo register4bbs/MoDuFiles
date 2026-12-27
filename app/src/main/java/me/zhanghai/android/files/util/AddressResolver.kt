@@ -29,8 +29,8 @@ object AddressResolver {
 
     private val cache = ConcurrentHashMap<String, CacheEntry>()
 
-    /** Resolves [host] and returns its addresses ordered with IPv4 first (IPv6 as fallback). */
-    fun lookup(host: String, forceRefresh: Boolean = false): List<InetAddress> {
+    /** Resolves [host] and returns its addresses ordered according to [mode]. */
+    fun lookup(host: String, mode: IpMode = IpMode.IPV4_FIRST, forceRefresh: Boolean = false): List<InetAddress> {
         val now = System.currentTimeMillis()
         val cleanHost = normalize(host)
         val cached = if (forceRefresh) {
@@ -45,20 +45,28 @@ object AddressResolver {
             }
             all
         }
-        val ordered = order(addresses)
+        val ordered = order(addresses, mode)
         if (ordered.isEmpty() && addresses.isNotEmpty()) {
             throw UnknownHostException("No usable address for $cleanHost")
         }
         return ordered
     }
 
-    /** Orders addresses with IPv4 first, keeping IPv6 addresses as fallback. */
-    fun order(addresses: List<InetAddress>): List<InetAddress> =
-        addresses.filterIsInstance<Inet4Address>() +
-            addresses.filterIsInstance<Inet6Address>()
+    /** Orders addresses according to [mode], with IPv4 first by default. */
+    fun order(addresses: List<InetAddress>, mode: IpMode = IpMode.IPV4_FIRST): List<InetAddress> {
+        val v4 = addresses.filterIsInstance<Inet4Address>()
+        val v6 = addresses.filterIsInstance<Inet6Address>()
+        return when (mode) {
+            IpMode.IPV4_FIRST -> v4 + v6
+            IpMode.IPV4_ONLY -> v4
+            IpMode.IPV6_ONLY -> v6
+            IpMode.AUTO -> addresses
+        }
+    }
 
-    /** Resolves [host] and returns the first address, preferring IPv4. */
-    fun firstAddress(host: String): InetAddress = lookup(host).first()
+    /** Resolves [host] and returns the first address according to [mode]. */
+    fun firstAddress(host: String, mode: IpMode = IpMode.IPV4_FIRST): InetAddress =
+        lookup(host, mode).first()
 
     fun clearCache() {
         cache.clear()
@@ -72,4 +80,12 @@ object AddressResolver {
             trimmed
         }
     }
+}
+
+/** Address family selection strategy, modeled after MoDuFTP's IpMode. */
+enum class IpMode {
+    IPV4_FIRST,
+    IPV4_ONLY,
+    IPV6_ONLY,
+    AUTO
 }

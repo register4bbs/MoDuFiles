@@ -22,6 +22,7 @@ import me.zhanghai.android.files.compat.isPrimaryCompat
 import me.zhanghai.android.files.compat.pathCompat
 import me.zhanghai.android.files.file.JavaFile
 import me.zhanghai.android.files.file.asFileSize
+import me.zhanghai.android.files.filejob.FileJobService
 import me.zhanghai.android.files.ftpserver.FtpServerActivity
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.settings.SettingsActivity
@@ -405,7 +406,7 @@ private class BookmarkDirectoryItem(    private val bookmarkDirectory: BookmarkD
 }
 
 private val menuItems: List<NavigationItem>
-    @Size(3)
+    @Size(4)
     get() = listOf(
         IntentMenuItem(
             R.drawable.shared_directory_icon_white_24dp, R.string.navigation_ftp_server,
@@ -418,7 +419,8 @@ private val menuItems: List<NavigationItem>
         IntentMenuItem(
             R.drawable.about_icon_white_24dp, R.string.navigation_about,
             AboutActivity::class.createIntent()
-        )
+        ),
+        ExitMenuItem()
     )
 
 private abstract class MenuItem(
@@ -439,5 +441,18 @@ private class IntentMenuItem(
     override fun onClick(listener: Listener) {
         listener.launchIntent(intent)
         listener.closeNavigationDrawer()
+    }
+}
+
+private class ExitMenuItem : MenuItem(
+    R.drawable.close_icon_white_24dp, R.string.navigation_exit
+) {
+    override val id: Long
+        get() = "ExitMenuItem".hashCode().toLong()
+
+    override fun onClick(listener: Listener) {
+        FileJobService.cancelAllJobs()
+        ServerConnections.disconnectAll()
+        listener.exitApp()
     }
 }

@@ -73,6 +73,15 @@ class FileJobService : Service() {
         }
     }
 
+    /** Cancels every running job (MoDoFiles exit action). */
+    fun cancelAllJobs() {
+        val futures = synchronized(runningJobs) {
+            runningJobs.values.toList().also { runningJobs.clear() }
+        }
+        futures.forEach { it.cancel(true) }
+        updateWakeWifiLockLocked()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
 
@@ -199,6 +208,11 @@ class FileJobService : Service() {
         fun cancelJob(id: Int) {
             pendingJobs.removeFirst { it.id == id }
             instance?.cancelJob(id)
+        }
+
+        fun cancelAllJobs() {
+            pendingJobs.clear()
+            instance?.cancelAllJobs()
         }
     }
 }
