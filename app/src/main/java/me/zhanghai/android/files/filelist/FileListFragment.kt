@@ -1614,6 +1614,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val activity = requireActivity()
         activity.finishAffinity()
         activity.finishAndRemoveTask()
+        // Kill the process so that every resource held by the app (transfer threads, server
+        // connections, caches) is released and the next launch is a cold start.
+        android.os.Process.killProcess(android.os.Process.myPid())
     }
 
     private fun ensureStorageAccess() {

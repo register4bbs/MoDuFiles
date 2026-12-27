@@ -81,17 +81,21 @@ object Client {
     private fun createClient(authority: Authority): FTPClient {
         val password = authenticator.getPassword(authority)
             ?: throw IOException("No password found for $authority")
+        val socketFactory = PasvFallbackSocketFactory()
+        val remoteAddress = AddressResolver.firstAddress(
+            authority.host, me.zhanghai.android.files.settings.Settings.IP_MODE.valueCompat
+        )
         return authority.protocol.createClient().apply {
             configure(FTPClientConfig(""))
             // This has to be set before connect().
             controlEncoding = authority.encoding
             listHiddenFiles = true
-            connect(
-                AddressResolver.firstAddress(
-                    authority.host, me.zhanghai.android.files.settings.Settings.IP_MODE.valueCompat
-                ),
-                authority.port
-            )
+            // MoDoFiles change (modeled after MoDuFTP): fall back from PASV intranet addresses
+            // to the control connection's peer address, and keep connections alive with TCP
+            // keep-alive on every socket created by this factory.
+            setSocketFactory(socketFactory)
+            connect(remoteAddress, authority.port)
+            socketFactory.controlPeerAddress = remoteAddress
             try {
                 if (!FTPReply.isPositiveCompletion(replyCode)) {
                     throwNegativeReplyCodeException()
@@ -157,6 +161,85 @@ object Client {
                 e.printStackTrace()
             }
         }
+    }
+
+    /**
+     * MoDoFiles connection diagnostics (modeled after MoDuFTP): DNS, TCP, service banner,
+     * authentication and directory access, with per-step timings.
+     */
+    fun diagnose(authority: Authority, password: String): String {
+        val report = StringBuilder()
+        val dnsStarted = System.currentTimeMillis()
+        val addresses = try {
+            AddressResolver.lookup(
+                authority.host, me.zhanghai.android.files.settings.Settings.IP_MODE.valueCompat
+            )
+        } catch (e: Exception) {
+            report.append("DNS 解析失败：").append(e.message ?: e.javaClass.simpleName)
+            return report.toString()
+        }
+        report.appendLine(
+            "DNS 解析：${addresses.joinToString("  ") { it.hostAddress }}" +
+                "（${System.currentTimeMillis() - dnsStarted} ms）"
+        )
+        val address = addresses.first()
+        val client = authority.protocol.createClient().apply {
+            configure(FTPClientConfig(""))
+            controlEncoding = authority.encoding
+            listHiddenFiles = true
+            setSocketFactory(PasvFallbackSocketFactory())
+            connectTimeout = 8_000
+            defaultTimeout = 15_000
+        }
+        val tcpStarted = System.currentTimeMillis()
+        try {
+            client.connect(address, authority.port)
+        } catch (e: Exception) {
+            report.appendLine("TCP 连接失败：${e.message ?: e.javaClass.simpleName}")
+            return report.toString()
+        }
+        report.appendLine(
+            "TCP 连接：${address.hostAddress}:${authority.port}" +
+                "（${System.currentTimeMillis() - tcpStarted} ms）"
+        )
+        try {
+            if (!FTPReply.isPositiveCompletion(client.replyCode)) {
+                report.appendLine("服务标识：负面响应 ${client.replyCode}")
+                client.disconnect()
+                return report.toString()
+            }
+            report.appendLine("服务标识：${client.getSystemName() ?: "未知"}")
+        } catch (e: Exception) {
+            report.appendLine("服务标识获取失败：${e.message ?: e.javaClass.simpleName}")
+        }
+        val authStarted = System.currentTimeMillis()
+        try {
+            if (!client.login(authority.username, password)) {
+                report.appendLine("认证失败：回复 ${client.replyCode}")
+                client.disconnect()
+                return report.toString()
+            }
+            report.appendLine("认证：成功（${System.currentTimeMillis() - authStarted} ms）")
+        } catch (e: Exception) {
+            report.appendLine("认证失败：${e.message ?: e.javaClass.simpleName}")
+            runCatching { client.disconnect() }
+            return report.toString()
+        }
+        val dirStarted = System.currentTimeMillis()
+        try {
+            if (authority.mode == Mode.PASSIVE) {
+                client.enterLocalPassiveMode()
+            }
+            val names = client.listNames(authority.relativePath.ifEmpty { "." })
+            report.appendLine(
+                "目录访问：成功，${names?.size ?: 0} 项" +
+                    "（${System.currentTimeMillis() - dirStarted} ms）"
+            )
+        } catch (e: Exception) {
+            report.appendLine("目录访问失败：${e.message ?: e.javaClass.simpleName}")
+        }
+        runCatching { client.disconnect() }
+        return report.toString()
     }
 
     private fun closeClient(client: FTPClient) {

@@ -416,9 +416,10 @@ private fun FileJob.postTransferSizeNotification(
     transferInfo: TransferInfo,
     currentSource: Path,
     @StringRes titleOneRes: Int,
-    @PluralsRes titleMultipleRes: Int
+    @PluralsRes titleMultipleRes: Int,
+    force: Boolean = false
 ) {
-    if (!transferInfo.shouldPostNotification()) {
+    if (!force && !transferInfo.shouldPostNotification()) {
         return
     }
     val title: String
@@ -470,9 +471,10 @@ private fun FileJob.postTransferCountNotification(
     transferInfo: TransferInfo,
     currentPath: Path,
     @StringRes titleOneRes: Int,
-    @PluralsRes titleMultipleRes: Int
+    @PluralsRes titleMultipleRes: Int,
+    force: Boolean = false
 ) {
-    if (!transferInfo.shouldPostNotification()) {
+    if (!force && !transferInfo.shouldPostNotification()) {
         return
     }
     val title: String
@@ -801,7 +803,7 @@ private fun FileJob.archive(
             postArchiveNotification(transferInfo, file)
         }
         transferInfo.incrementTransferredFileCount()
-        postArchiveNotification(transferInfo, file)
+        postArchiveNotification(transferInfo, file, true)
     } catch (e: InterruptedIOException) {
         throw e
     } catch (e: IOException) {
@@ -826,10 +828,14 @@ private fun FileJob.archive(
     }
 }
 
-private fun FileJob.postArchiveNotification(transferInfo: TransferInfo, currentFile: Path) {
+private fun FileJob.postArchiveNotification(
+    transferInfo: TransferInfo,
+    currentFile: Path,
+    force: Boolean = false
+) {
     postTransferSizeNotification(
         transferInfo, currentFile, R.string.file_job_archive_notification_title_one_format,
-        R.plurals.file_job_archive_notification_title_multiple_format
+        R.plurals.file_job_archive_notification_title_multiple_format, force
     )
 }
 
@@ -1164,7 +1170,7 @@ private fun FileJob.delete(path: Path, transferInfo: TransferInfo?, actionAllInf
 private fun FileJob.postDeleteNotification(transferInfo: TransferInfo, currentPath: Path) {
     postTransferCountNotification(
         transferInfo, currentPath, R.string.file_job_delete_notification_title_one_format,
-        R.plurals.file_job_delete_notification_title_multiple_format
+        R.plurals.file_job_delete_notification_title_multiple_format, true
     )
 }
 
@@ -1406,7 +1412,9 @@ private fun FileJob.copyOrMove(
             } else {
                 transferInfo.incrementTransferredFileCount()
             }
-            postCopyMoveNotification(transferInfo, source, type)
+            // Force the final progress update so that the transfer result (including the
+            // directory/file counts) is recorded even within the notification throttle window.
+            postCopyMoveNotification(transferInfo, source, type, true)
         } catch (e: FileAlreadyExistsException) {
             val sourceFile = source.loadFileItem()
             val targetFile = target.loadFileItem()
@@ -1569,7 +1577,8 @@ private fun FileJob.copyOrMove(
 private fun FileJob.postCopyMoveNotification(
     transferInfo: TransferInfo,
     currentSource: Path,
-    type: CopyMoveType
+    type: CopyMoveType,
+    force: Boolean = false
 ) {
     postTransferSizeNotification(
         transferInfo, currentSource, type.getResourceId(

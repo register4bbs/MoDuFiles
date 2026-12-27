@@ -669,6 +669,15 @@
     <string name="transfer_progress_finished_detail_format">%1$s · 用时 %2$s · 平均 %3$s</string>
     <string name="transfer_progress_elapsed_seconds_format">%1$d 秒</string>
     <string name="navigation_overflow_disconnect">断开连接</string>
+    <string name="navigation_overflow_diagnose">连接诊断</string>
+    <string name="navigation_app_manager_title">应用管理</string>
+    <string name="app_manager_backup_apk">备份 APK</string>
+    <string name="app_manager_uninstall">卸载</string>
+    <string name="app_manager_open">打开</string>
+    <string name="app_manager_backup_done_format">备份完成：%1$s</string>
+    <string name="app_manager_backup_failed_format">备份失败：%1$s</string>
+    <string name="app_manager_no_open_intent">无法打开（该应用没有启动界面）</string>
+    <string name="app_manager_list_empty">没有可显示的应用</string>
     <string name="storage_transfer_title">存储空间导入导出</string>
     <string name="storage_transfer_import_title">导入服务器（JSON）</string>
     <string name="storage_transfer_export_title">导出服务器（JSON）</string>

@@ -11,7 +11,9 @@ import me.zhanghai.android.files.provider.common.NotifyEntryModifiedSeekableByte
 import me.zhanghai.android.files.util.AddressResolver
 import me.zhanghai.android.files.util.valueCompat
 import me.zhanghai.android.files.util.closeSafe
+import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.SSHClient
+import net.schmizz.keepalive.KeepAliveProvider
 import net.schmizz.sshj.sftp.FileAttributes
 import net.schmizz.sshj.sftp.FileMode
 import net.schmizz.sshj.sftp.OpenMode
@@ -238,7 +240,12 @@ object Client {
             }
             val authentication = authenticator.getAuthentication(authority)
                 ?: throw ClientException("No authentication found for $authority")
-            val sshClient = SSHClient().apply {
+            val sshClient = SSHClient(DefaultConfig().apply {
+                // MoDoFiles change (modeled after MoDuFTP's session keep-alive): send transport
+                // level keep-alive heartbeats so idle pooled connections are not dropped by
+                // NATs or servers while the app is running.
+                keepAliveProvider = KeepAliveProvider.KEEP_ALIVE
+            }).apply {
                 addHostKeyVerifier(TofuHostKeyVerifier(authority.host, authority.port))
             }
             try {
@@ -254,6 +261,7 @@ object Client {
                 sshClient.closeSafe()
                 throw ClientException(e)
             }
+            sshClient.connection.keepAlive.keepAliveInterval = 60
             try {
                 sshClient.auth(authority.username, authentication.toAuthMethod())
             } catch (e: UserAuthException) {
@@ -268,6 +276,66 @@ object Client {
             me.zhanghai.android.files.storage.ServerConnections.notifyChanged()
             return client
         }
+    }
+
+    /**
+     * MoDoFiles connection diagnostics (modeled after MoDuFTP): DNS, TCP/SSH, authentication
+     * and directory access, with per-step timings.
+     */
+    fun diagnose(authority: Authority, authentication: Authentication): String {
+        val report = StringBuilder()
+        val dnsStarted = System.currentTimeMillis()
+        val addresses = try {
+            AddressResolver.lookup(
+                authority.host, me.zhanghai.android.files.settings.Settings.IP_MODE.valueCompat
+            )
+        } catch (e: Exception) {
+            report.append("DNS 解析失败：").append(e.message ?: e.javaClass.simpleName)
+            return report.toString()
+        }
+        report.appendLine(
+            "DNS 解析：${addresses.joinToString("  ") { it.hostAddress }}" +
+                "（${System.currentTimeMillis() - dnsStarted} ms）"
+        )
+        val address = addresses.first()
+        val sshClient = SSHClient(DefaultConfig().apply {
+            keepAliveProvider = KeepAliveProvider.KEEP_ALIVE
+        }).apply {
+            addHostKeyVerifier(TofuHostKeyVerifier(authority.host, authority.port))
+        }
+        val tcpStarted = System.currentTimeMillis()
+        try {
+            sshClient.connect(address, authority.port)
+        } catch (e: Exception) {
+            report.appendLine("TCP/SSH 连接失败：${e.message ?: e.javaClass.simpleName}")
+            return report.toString()
+        }
+        report.appendLine(
+            "TCP/SSH 连接：${address.hostAddress}:${authority.port}" +
+                "（${System.currentTimeMillis() - tcpStarted} ms）"
+        )
+        val authStarted = System.currentTimeMillis()
+        try {
+            sshClient.auth(authority.username, authentication.toAuthMethod())
+        } catch (e: Exception) {
+            report.appendLine("认证失败：${e.message ?: e.javaClass.simpleName}")
+            runCatching { sshClient.disconnect() }
+            return report.toString()
+        }
+        report.appendLine("认证：成功（${System.currentTimeMillis() - authStarted} ms）")
+        val dirStarted = System.currentTimeMillis()
+        try {
+            sshClient.newSFTPClient().use { sftp ->
+                sftp.stat(".")
+                report.appendLine(
+                    "目录访问：成功（${System.currentTimeMillis() - dirStarted} ms）"
+                )
+            }
+        } catch (e: Exception) {
+            report.appendLine("目录访问失败：${e.message ?: e.javaClass.simpleName}")
+        }
+        runCatching { sshClient.disconnect() }
+        return report.toString()
     }
 
     /**

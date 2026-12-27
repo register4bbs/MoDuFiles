@@ -238,21 +238,24 @@ class NavigationListAdapter(
                 binding.titleText.text = item.getTitle(binding.titleText.context)
                 binding.subtitleText.text = item.getSubtitle(binding.subtitleText.context)
                 binding.connectedDot.isVisible = item.isConnected()
-                val overflowAction = item.overflowAction
-                if (overflowAction != null) {
+                val overflowActions = item.overflowActions
+                if (overflowActions.isNotEmpty()) {
                     binding.overflowImage.isVisible = true
                     binding.overflowImage.setOnClickListener { view ->
-                        val context = view.context
-                        val popupMenu = PopupMenu(context, view)
-                        popupMenu.menu.add(
-                            when (overflowAction) {
-                                NavigationItem.OverflowAction.DISCONNECT ->
-                                    R.string.navigation_overflow_disconnect
-                                NavigationItem.OverflowAction.CLOSE -> R.string.close
+                        val popupMenu = PopupMenu(view.context, view)
+                        overflowActions.forEach { action ->
+                            popupMenu.menu.add(
+                                when (action) {
+                                    NavigationItem.OverflowAction.DISCONNECT ->
+                                        R.string.navigation_overflow_disconnect
+                                    NavigationItem.OverflowAction.DIAGNOSE ->
+                                        R.string.navigation_overflow_diagnose
+                                    NavigationItem.OverflowAction.CLOSE -> R.string.close
+                                }
+                            ).setOnMenuItemClickListener {
+                                item.onOverflowAction(action, listener)
+                                true
                             }
-                        ).setOnMenuItemClickListener {
-                            item.onOverflowAction(listener)
-                            true
                         }
                         popupMenu.show()
                     }

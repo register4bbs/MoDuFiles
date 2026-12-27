@@ -631,6 +631,46 @@ object Client {
     }
 
     /**
+     * MoDoFiles connection diagnostics (modeled after MoDuFTP): DNS, TCP and authentication,
+     * with per-step timings.
+     */
+    fun diagnose(authority: Authority, password: String): String {
+        val report = StringBuilder()
+        val dnsStarted = System.currentTimeMillis()
+        val hostAddress = try {
+            resolveHostName(authority.host)
+        } catch (e: Exception) {
+            report.append("DNS 解析失败：").append(e.message ?: e.javaClass.simpleName)
+            return report.toString()
+        }
+        report.appendLine(
+            "DNS 解析：$hostAddress（${System.currentTimeMillis() - dnsStarted} ms）"
+        )
+        val tcpStarted = System.currentTimeMillis()
+        val connection = try {
+            client.connect(hostAddress, authority.port)
+        } catch (e: Exception) {
+            report.appendLine("TCP 连接失败：${e.message ?: e.javaClass.simpleName}")
+            return report.toString()
+        }
+        report.appendLine(
+            "TCP 连接：$hostAddress:${authority.port}" +
+                "（${System.currentTimeMillis() - tcpStarted} ms）"
+        )
+        val authStarted = System.currentTimeMillis()
+        try {
+            connection.authenticate(
+                AuthenticationContext(authority.username, password.toCharArray(), authority.domain)
+            )
+            report.appendLine("认证：成功（${System.currentTimeMillis() - authStarted} ms）")
+        } catch (e: Exception) {
+            report.appendLine("认证失败：${e.message ?: e.javaClass.simpleName}")
+        }
+        runCatching { connection.closeSafe() }
+        return report.toString()
+    }
+
+    /**
      * Whether there is a live session for [authority], used by the navigation drawer to show the
      * connection state.
      */

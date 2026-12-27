@@ -89,6 +89,64 @@ object Client {
     }
 
     /**
+     * MoDoFiles connection diagnostics (modeled after MoDuFTP): DNS, TCP/TLS and HTTP service
+     * reachability, with per-step timings.
+     */
+    fun diagnose(authority: Authority, authentication: Authentication): String {
+        val report = StringBuilder()
+        val dnsStarted = System.currentTimeMillis()
+        val addresses = try {
+            java.net.InetAddress.getAllByName(authority.host).toList()
+        } catch (e: Exception) {
+            report.append("DNS 解析失败：").append(e.message ?: e.javaClass.simpleName)
+            return report.toString()
+        }
+        report.appendLine(
+            "DNS 解析：${addresses.joinToString("  ") { it.hostAddress }}" +
+                "（${System.currentTimeMillis() - dnsStarted} ms）"
+        )
+        val address = addresses.firstOrNull { it is java.net.Inet4Address }
+            ?: addresses.firstOrNull()
+        val tcpStarted = System.currentTimeMillis()
+        try {
+            java.net.Socket().use { socket ->
+                socket.connect(
+                    java.net.InetSocketAddress(address, authority.port), 8_000
+                )
+            }
+        } catch (e: Exception) {
+            report.appendLine("TCP 连接失败：${e.message ?: e.javaClass.simpleName}")
+            return report.toString()
+        }
+        val tls = authority.protocol.httpScheme == "https"
+        report.appendLine(
+            "TCP${if (tls) "/TLS" else ""} 连接：${address?.hostAddress}:${authority.port}" +
+                "（${System.currentTimeMillis() - tcpStarted} ms）"
+        )
+        val httpStarted = System.currentTimeMillis()
+        try {
+            val url = "${authority.protocol.httpScheme}://${authority.host}:${authority.port}/"
+            val requestBuilder = okhttp3.Request.Builder().url(url).method("OPTIONS", null)
+            val passwordAuthentication = authentication as? WebDavPasswordAuthentication
+            if (passwordAuthentication != null) {
+                val credentials = okhttp3.Credentials.basic(
+                    authority.username, passwordAuthentication.password
+                )
+                requestBuilder.header("Authorization", credentials)
+            }
+            okHttpClient.newCall(requestBuilder.build()).execute().use { response ->
+                report.appendLine(
+                    "HTTP 服务：响应 ${response.code}" +
+                        "（${System.currentTimeMillis() - httpStarted} ms）"
+                )
+            }
+        } catch (e: Exception) {
+            report.appendLine("HTTP 服务访问失败：${e.message ?: e.javaClass.simpleName}")
+        }
+        return report.toString()
+    }
+
+    /**
      * Whether there is a pooled client for [authority], used by the navigation drawer to show
      * the connection state.
      */

@@ -7,6 +7,7 @@ package me.zhanghai.android.files.navigation
 
 import android.content.Context
 import android.content.Intent
+import android.os.AsyncTask
 import android.os.Build
 import android.os.Environment
 import android.os.storage.StorageVolume
@@ -17,6 +18,8 @@ import java8.nio.file.Path
 import java8.nio.file.Paths
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.about.AboutActivity
+import me.zhanghai.android.files.appmanager.AppManagerActivity
+import me.zhanghai.android.files.app.mainExecutor
 import me.zhanghai.android.files.compat.getDescriptionCompat
 import me.zhanghai.android.files.compat.isPrimaryCompat
 import me.zhanghai.android.files.compat.pathCompat
@@ -74,6 +77,8 @@ val navigationItems: List<NavigationItem?>
             addAll(menuItems)
         }
 
+private const val DIAGNOSTICS_TITLE = "连接诊断"
+
 private val storageItems: List<NavigationItem>
     @Size(min = 0)
     get() =
@@ -119,11 +124,34 @@ private class PathStorageItem(
     override fun isConnected(): Boolean =
         isServer && ServerConnections.isConnected(storage)
 
-    override val overflowAction: NavigationItem.OverflowAction?
-        get() = if (isServer) NavigationItem.OverflowAction.DISCONNECT else null
+    override val overflowActions: List<NavigationItem.OverflowAction>
+        get() = if (isServer) {
+            listOf(
+                NavigationItem.OverflowAction.DIAGNOSE,
+                NavigationItem.OverflowAction.DISCONNECT
+            )
+        } else {
+            emptyList()
+        }
 
-    override fun onOverflowAction(listener: Listener) {
-        ServerConnections.disconnect(storage)
+    override fun onOverflowAction(
+        action: NavigationItem.OverflowAction,
+        listener: Listener
+    ) {
+        when (action) {
+            NavigationItem.OverflowAction.DISCONNECT ->
+                ServerConnections.disconnect(storage)
+            NavigationItem.OverflowAction.DIAGNOSE -> {
+                listener.closeNavigationDrawer()
+                AsyncTask.execute {
+                    val report = ServerConnections.diagnose(storage)
+                    mainExecutor.execute {
+                        listener.showDialog(DIAGNOSTICS_TITLE, report)
+                    }
+                }
+            }
+            else -> {}
+        }
     }
 
     override fun getTitle(context: Context): String = storage.getName(context)
@@ -337,15 +365,19 @@ private class OpenedDirectoryItem(
 
     override fun getSubtitle(context: Context): String? = directory.toString()
 
-    override val overflowAction: NavigationItem.OverflowAction?
-        get() = NavigationItem.OverflowAction.CLOSE
+    override val overflowActions: List<NavigationItem.OverflowAction>
+        get() = listOf(NavigationItem.OverflowAction.CLOSE)
 
-    override fun onOverflowAction(listener: Listener) {
+    override fun onOverflowAction(
+        action: NavigationItem.OverflowAction,
+        listener: Listener
+    ) {
         OpenedDirectories.remove(directory)
     }
 }
 
-private class BookmarkDirectoryItem(    private val bookmarkDirectory: BookmarkDirectory
+private class BookmarkDirectoryItem(
+    private val bookmarkDirectory: BookmarkDirectory
 ) : PathItem(bookmarkDirectory.path) {
     // We cannot simply use super.getId() because different bookmark directories may have
     // the same path.
@@ -367,8 +399,12 @@ private class BookmarkDirectoryItem(    private val bookmarkDirectory: BookmarkD
 }
 
 private val menuItems: List<NavigationItem>
-    @Size(4)
+    @Size(5)
     get() = listOf(
+        IntentMenuItem(
+            R.drawable.file_apk_icon, R.string.navigation_app_manager_title,
+            AppManagerActivity::class.createIntent()
+        ),
         IntentMenuItem(
             R.drawable.shared_directory_icon_white_24dp, R.string.navigation_ftp_server,
             FtpServerActivity::class.createIntent()
@@ -412,8 +448,12 @@ private class ExitMenuItem : MenuItem(
         get() = "ExitMenuItem".hashCode().toLong()
 
     override fun onClick(listener: Listener) {
+        // MoDoFiles exit action (modeled after MoDuFTP/MoDuBox): release everything the app
+        // occupies - stop transfers, disconnect servers, clear transient state - then leave to
+        // the launcher; killing the process below guarantees a cold start on next launch.
         FileJobService.cancelAllJobs()
         ServerConnections.disconnectAll()
+        OpenedDirectories.clear()
         listener.exitApp()
     }
 }

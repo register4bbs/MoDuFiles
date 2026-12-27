@@ -60,6 +60,19 @@ object ServerConnections {
         notifyChanged()
     }
 
+    /**
+     * Runs a step-by-step connection diagnosis (DNS, TCP, service handshake, authentication,
+     * directory access) and returns a human-readable report, modeled after MoDuFTP's connection
+     * diagnostics.
+     */
+    fun diagnose(storage: Storage): String = when (storage) {
+        is FtpServer -> FtpClient.diagnose(storage.authority, storage.password)
+        is SftpServer -> SftpClient.diagnose(storage.authority, storage.authentication)
+        is SmbServer -> SmbClient.diagnose(storage.authority, storage.password)
+        is WebDavServer -> WebDavClient.diagnose(storage.authority, storage.authentication)
+        else -> "不支持对该存储类型进行连接诊断"
+    }
+
     fun notifyChanged() {
         AsyncTask.THREAD_POOL_EXECUTOR.execute {
             mutableChangedLiveData.postValue(Unit)

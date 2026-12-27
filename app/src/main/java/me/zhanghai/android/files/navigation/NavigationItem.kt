@@ -32,11 +32,11 @@ abstract class NavigationItem {
      */
     open fun isConnected(): Boolean = false
 
-    /** The overflow (three dots) menu action for this item; null means no overflow menu. */
-    open val overflowAction: OverflowAction?
-        get() = null
+    /** The overflow (three dots) menu actions for this item; empty means no overflow menu. */
+    open val overflowActions: List<OverflowAction>
+        get() = emptyList()
 
-    open fun onOverflowAction(listener: Listener) {}
+    open fun onOverflowAction(action: OverflowAction, listener: Listener) {}
 
     abstract fun onClick(listener: Listener)
 
@@ -44,6 +44,7 @@ abstract class NavigationItem {
 
     enum class OverflowAction {
         DISCONNECT,
+        DIAGNOSE,
         CLOSE
     }
 
@@ -53,6 +54,9 @@ abstract class NavigationItem {
         fun navigateToRoot(path: Path)
         fun launchIntent(intent: Intent)
         fun closeNavigationDrawer()
+
+        /** Shows a modal message dialog (used by connection diagnostics etc.). */
+        fun showDialog(title: CharSequence, message: CharSequence) {}
 
         /** Exits the app: stops transfers, disconnects servers and removes the task. */
         fun exitApp() {}

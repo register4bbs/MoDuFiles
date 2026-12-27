@@ -43,4 +43,12 @@ object OpenedDirectories {
             )
         }
     }
+
+    /** Clears the list (MoDoFiles exit action). */
+    @JvmStatic
+    fun clear() {
+        synchronized(this) {
+            mutableLiveData.postValue(emptyList())
+        }
+    }
 }
