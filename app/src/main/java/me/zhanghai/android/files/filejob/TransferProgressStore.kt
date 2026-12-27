@@ -15,7 +15,7 @@ import kotlin.math.abs
  * display an in-app transfer progress with speed and ETA (modeled after MoDuFTP's
  * TransferManager), in addition to the status bar notification.
  *
- * MoDoFiles change: like MoDuFTP, the result line of a finished transfer (transferred size,
+ * MoDuFiles change: like MoDuFTP, the result line of a finished transfer (transferred size,
  * elapsed time and average speed) stays visible until the user closes it with the ✕ button.
  */
 object TransferProgressStore {

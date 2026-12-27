@@ -241,7 +241,7 @@ object Client {
             val authentication = authenticator.getAuthentication(authority)
                 ?: throw ClientException("No authentication found for $authority")
             val sshClient = SSHClient(DefaultConfig().apply {
-                // MoDoFiles change (modeled after MoDuFTP's session keep-alive): send transport
+                // MoDuFiles change (modeled after MoDuFTP's session keep-alive): send transport
                 // level keep-alive heartbeats so idle pooled connections are not dropped by
                 // NATs or servers while the app is running.
                 keepAliveProvider = KeepAliveProvider.KEEP_ALIVE
@@ -279,7 +279,7 @@ object Client {
     }
 
     /**
-     * MoDoFiles connection diagnostics (modeled after MoDuFTP): DNS, TCP/SSH, authentication
+     * MoDuFiles connection diagnostics (modeled after MoDuFTP): DNS, TCP/SSH, authentication
      * and directory access, with per-step timings.
      */
     fun diagnose(authority: Authority, authentication: Authentication): String {

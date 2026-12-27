@@ -90,7 +90,7 @@ object Client {
             // This has to be set before connect().
             controlEncoding = authority.encoding
             listHiddenFiles = true
-            // MoDoFiles change (modeled after MoDuFTP): fall back from PASV intranet addresses
+            // MoDuFiles change (modeled after MoDuFTP): fall back from PASV intranet addresses
             // to the control connection's peer address, and keep connections alive with TCP
             // keep-alive on every socket created by this factory.
             setSocketFactory(socketFactory)
@@ -164,7 +164,7 @@ object Client {
     }
 
     /**
-     * MoDoFiles connection diagnostics (modeled after MoDuFTP): DNS, TCP, service banner,
+     * MoDuFiles connection diagnostics (modeled after MoDuFTP): DNS, TCP, service banner,
      * authentication and directory access, with per-step timings.
      */
     fun diagnose(authority: Authority, password: String): String {

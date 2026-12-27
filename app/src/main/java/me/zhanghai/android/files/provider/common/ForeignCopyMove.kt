@@ -120,7 +120,7 @@ internal object ForeignCopyMove {
                 if (copyOptions.replaceExisting) {
                     target.deleteIfExists()
                 }
-                // MuDoFiles: resumable transfer support (modeled after MoDuFTP's resume
+                // MoDuFiles: resumable transfer support (modeled after MoDuFTP's resume
                 // handling). When possible, the transfer always goes into a
                 // "<target>.mudopart" file that is renamed into place when finished, so that a
                 // failed/cancelled attempt - including a mid-transfer connection loss with

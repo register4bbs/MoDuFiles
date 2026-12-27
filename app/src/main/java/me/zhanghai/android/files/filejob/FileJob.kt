@@ -33,7 +33,7 @@ abstract class FileJob {
         } finally {
             TransferProgressStore.remove(id)
             if (completed) {
-                // MoDoFiles change (modeled after MoDuFTP): keep a completion notification
+                // MoDuFiles change (modeled after MoDuFTP): keep a completion notification
                 // instead of silently removing the progress one.
                 postCompletionNotification(
                     (android.os.SystemClock.elapsedRealtime() - startedElapsedRealtime) / 1000

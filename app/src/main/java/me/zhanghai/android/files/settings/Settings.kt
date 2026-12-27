@@ -31,7 +31,7 @@ object Settings {
         StorageListSettingLiveData(
             R.string.pref_key_storages,
             // The Linux file system root is hidden by default: without root access most of its
-            // directories cannot be listed and only produce errors (MoDoFiles change).
+            // directories cannot be listed and only produce errors (MoDuFiles change).
             listOf(FileSystemRoot(null, false), PrimaryStorageVolume(null, true))
         )
 

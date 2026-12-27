@@ -46,7 +46,7 @@ object ServerConnections {
         notifyChanged()
     }
 
-    /** Disconnects every connected server storage (MoDoFiles exit action). */
+    /** Disconnects every connected server storage (MoDuFiles exit action). */
     fun disconnectAll() {
         Settings.STORAGES.valueCompat.forEach { storage ->
             when (storage) {
@@ -62,7 +62,7 @@ object ServerConnections {
 
     /**
      * Returns the server storage whose root contains [path], or null. Used by the breadcrumb bar
-     * (MoDoFiles) to label the first segment with the server name instead of a bare "/".
+     * (MoDuFiles) to label the first segment with the server name instead of a bare "/".
      */
     fun findServerContaining(path: java8.nio.file.Path): Storage? {
         for (storage in Settings.STORAGES.valueCompat) {

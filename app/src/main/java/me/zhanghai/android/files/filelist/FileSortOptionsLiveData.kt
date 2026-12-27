@@ -31,7 +31,7 @@ class FileSortOptionsLiveData(pathLiveData: LiveData<Path>) : MediatorLiveData<F
         if (pathSortOptionsLiveData.value == null && path != null
             && isTimeDescendingDefaultPath(path)
         ) {
-            // MoDoFiles: seed the common directories once with time-descending order so the
+            // MoDuFiles: seed the common directories once with time-descending order so the
             // choice is persisted per directory and later manual changes keep working.
             val seeded = FileSortOptions(By.LAST_MODIFIED, Order.DESCENDING, true)
             pathSortOptionsLiveData.putValue(seeded)
@@ -41,7 +41,7 @@ class FileSortOptionsLiveData(pathLiveData: LiveData<Path>) : MediatorLiveData<F
             return
         }
         val value = pathSortOptionsLiveData.value
-            // MoDoFiles change: the common directories (photos/pictures/screenshots/downloads)
+            // MoDuFiles change: the common directories (photos/pictures/screenshots/downloads)
             // default to sorting by time, newest first.
             ?: path?.takeIf { isTimeDescendingDefaultPath(it) }
                 ?.let { FileSortOptions(By.LAST_MODIFIED, Order.DESCENDING, true) }

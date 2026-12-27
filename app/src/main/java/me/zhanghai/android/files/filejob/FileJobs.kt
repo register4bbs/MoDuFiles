@@ -156,7 +156,7 @@ private const val PROGRESS_INTERVAL_MILLIS = 200L
 private const val NOTIFICATION_INTERVAL_MILLIS = 500L
 
 /**
- * Automatic reconnect/resume for transfers involving remote file systems (MoDoFiles, modeled
+ * Automatic reconnect/resume for transfers involving remote file systems (MoDuFiles, modeled
  * after MoDuFTP's "掉线自动重连 + 断点续传").
  */
 private const val AUTO_RETRY_MAX_ATTEMPTS = 3
@@ -1492,7 +1492,7 @@ private fun FileJob.copyOrMove(
             throw e
         } catch (e: IOException) {
             e.printStackTrace()
-            // MoDoFiles change (modeled after MoDuFTP): automatically reconnect and resume
+            // MoDuFiles change (modeled after MoDuFTP): automatically reconnect and resume
             // when a transfer is interrupted by a connection loss, instead of failing with a
             // raw "Connection reset" error. The breakpoint is kept in the .mudopart file and
             // the resumed attempt continues from there.

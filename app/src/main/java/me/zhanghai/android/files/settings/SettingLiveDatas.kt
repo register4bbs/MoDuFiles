@@ -332,7 +332,7 @@ open class ParcelValueSettingLiveData<T>(
 /**
  * Backing store for the saved storages (servers etc.).
  *
- * MoDoFiles reliability fix: writes are plain parcel values again (the Android Keystore
+ * MoDuFiles reliability fix: writes are plain parcel values again (the Android Keystore
  * encryption used in v1.0.5-1.0.12 caused reported losses of added servers on some devices).
  * Reads still tolerate the encrypted format written by those versions, and every write is also
  * mirrored to a second key so that the list can be recovered if the primary value ever fails to

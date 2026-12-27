@@ -47,9 +47,9 @@ jobs:
           echo "count=$BUILD_COUNT" >> "$GITHUB_OUTPUT"
           echo "version_name=1.0.$BUILD_COUNT" >> "$GITHUB_OUTPUT"
           echo "version_code=$BUILD_COUNT" >> "$GITHUB_OUTPUT"
-          echo "apk_name=MuDoFiles-v1.0.$BUILD_COUNT-release.apk" >> "$GITHUB_OUTPUT"
+          echo "apk_name=MoDuFiles-v1.0.$BUILD_COUNT-release.apk" >> "$GITHUB_OUTPUT"
           echo "tag=v1.0.$BUILD_COUNT" >> "$GITHUB_OUTPUT"
-          echo "MuDoFiles v1.0.$BUILD_COUNT (versionCode $BUILD_COUNT)"
+          echo "MoDuFiles v1.0.$BUILD_COUNT (versionCode $BUILD_COUNT)"
 
       - name: Decode signing keystore
         env:
@@ -105,7 +105,7 @@ jobs:
           # Release notes = changelog since the previous release tag.
           PREV_TAG=$(git tag --list "v1.0.*" --sort=-v:refname | grep -v "^${TAG}$" | head -n1 || true)
           {
-            echo "## MuDoFiles v${VERSION_NAME}"
+            echo "## MoDuFiles v${VERSION_NAME}"
             echo
             if [ -n "$PREV_TAG" ]; then
               echo "Changelog since ${PREV_TAG}:"
@@ -122,7 +122,7 @@ jobs:
             gh release create "$TAG" \
               ${{ steps.version.outputs.apk_name }} \
               --repo "$GITHUB_REPOSITORY" \
-              --title "MuDoFiles v${VERSION_NAME}" \
+              --title "MoDuFiles v${VERSION_NAME}" \
               --notes-file release-notes.md
           fi
 
@@ -135,6 +135,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "Build count already up to date."
           else
-            git commit -m "[skip ci] MuDoFiles release build count: ${{ steps.version.outputs.count }}"
+            git commit -m "[skip ci] MoDuFiles release build count: ${{ steps.version.outputs.count }}"
             git push origin master
           fi

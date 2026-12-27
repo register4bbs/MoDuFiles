@@ -73,7 +73,7 @@ class FileJobService : Service() {
         }
     }
 
-    /** Cancels every running job (MoDoFiles exit action). */
+    /** Cancels every running job (MoDuFiles exit action). */
     fun cancelAllJobs() {
         val futures = synchronized(runningJobs) {
             runningJobs.values.toList().also { runningJobs.clear() }

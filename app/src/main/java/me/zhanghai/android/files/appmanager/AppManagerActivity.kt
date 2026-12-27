@@ -16,10 +16,12 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
+import java8.nio.file.Paths
 import kotlin.random.Random
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.file.asFileSize
+import me.zhanghai.android.files.filelist.FileListActivity
 import me.zhanghai.android.files.util.ApkSmartRename
 import me.zhanghai.android.files.util.layoutInflater
 import me.zhanghai.android.files.util.showToast
@@ -140,22 +142,61 @@ class AppManagerActivity : AppActivity() {
                     }
                 }
                 runOnUiThread {
-                    showToast(
+                    // MoDuFiles: the result stays on screen until dismissed manually (like the
+                    // transfer progress dialog) and offers an action to open the backup folder.
+                    showBackupResultDialog(
+                        getString(R.string.app_manager_backup_done_title),
                         getString(
                             R.string.app_manager_backup_done_format, targetFile.absolutePath
                         ),
-                        Toast.LENGTH_LONG
+                        targetDirectory
                     )
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
                 runOnUiThread {
-                    showToast(
+                    showBackupResultDialog(
+                        getString(R.string.app_manager_backup_failed_title),
                         getString(R.string.app_manager_backup_failed_format, e.toString()),
-                        Toast.LENGTH_LONG
+                        null
                     )
                 }
             }
+        }
+    }
+
+    private fun showBackupResultDialog(
+        title: String,
+        message: String,
+        openDirectory: File?
+    ) {
+        if (isFinishing || isDestroyed) {
+            return
+        }
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setCancelable(false)
+            .setNegativeButton(R.string.close, null)
+        if (openDirectory != null) {
+            builder.setPositiveButton(R.string.app_manager_open_backup_folder) { _, _ ->
+                openBackupFolder(openDirectory)
+            }
+        }
+        builder.show()
+    }
+
+    private fun openBackupFolder(directory: File) {
+        try {
+            startActivity(
+                FileListActivity.createViewIntent(Paths.get(directory.absolutePath))
+            )
+        } catch (e: Exception) {
+            e.printStackTrace()
+            showToast(
+                getString(R.string.app_manager_backup_failed_format, e.toString()),
+                Toast.LENGTH_LONG
+            )
         }
     }
 

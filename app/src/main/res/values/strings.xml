@@ -7,7 +7,7 @@
 
 <resources>
 
-    <string name="app_name">MuDoFiles</string>
+    <string name="app_name">MoDuFiles</string>
 
     <string name="close">Close</string>
     <string name="copy">Copy</string>
@@ -834,7 +834,10 @@
     <string name="app_manager_backup_apk">Backup APK</string>
     <string name="app_manager_uninstall">Uninstall</string>
     <string name="app_manager_open">Open</string>
-    <string name="app_manager_backup_done_format">Backup complete: %1$s</string>
+    <string name="app_manager_backup_done_title">Backup complete</string>
+    <string name="app_manager_backup_failed_title">Backup failed</string>
+    <string name="app_manager_backup_done_format">Saved as\n%1$s</string>
+    <string name="app_manager_open_backup_folder">Open backup folder</string>
     <string name="app_manager_backup_failed_format">Backup failed: %1$s</string>
     <string name="app_manager_no_open_intent">Cannot open (no launcher activity)</string>
     <string name="app_manager_list_empty">No applications to show</string>

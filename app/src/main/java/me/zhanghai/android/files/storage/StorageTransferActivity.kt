@@ -228,7 +228,7 @@ class StorageTransferActivity : AppActivity() {
             }
         }
         return JSONObject()
-            .put("app", "MuDoFiles")
+            .put("app", "MoDuFiles")
             .put("format", FORMAT_VERSION)
             .put("exportedAt", System.currentTimeMillis())
             .put("servers", servers)

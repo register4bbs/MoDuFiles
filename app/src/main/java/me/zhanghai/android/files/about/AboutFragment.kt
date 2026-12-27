@@ -56,7 +56,7 @@ class AboutFragment : Fragment() {
 
     companion object {
         private val GITHUB_URI = Uri.parse("https://github.com/zhanghai/MaterialFiles")
-        private val FORK_URI = Uri.parse("https://github.com/register4bbs/MuDoFiles")
+        private val FORK_URI = Uri.parse("https://github.com/register4bbs/MoDuFiles")
         private val AUTHOR_RESUME_URI = Uri.parse("https://resume.zhanghai.me/")
         private val AUTHOR_GITHUB_URI = Uri.parse("https://github.com/zhanghai")
         private val AUTHOR_TWITTER_URI = Uri.parse("https://twitter.com/zhanghai95")

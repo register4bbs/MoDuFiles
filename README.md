@@ -1,14 +1,14 @@
-# MuDoFiles
+# MoDuFiles
 
 [中文说明](README_zh-CN.md)
 
-[![Android CI](https://github.com/register4bbs/MuDoFiles/actions/workflows/android.yml/badge.svg)](https://github.com/register4bbs/MuDoFiles/actions) [![Release Build](https://github.com/register4bbs/MuDoFiles/actions/workflows/release.yml/badge.svg)](https://github.com/register4bbs/MuDoFiles/releases) [![License](https://img.shields.io/github/license/register4bbs/MuDoFiles?color=blue)](LICENSE)
+[![Android CI](https://github.com/register4bbs/MoDuFiles/actions/workflows/android.yml/badge.svg)](https://github.com/register4bbs/MoDuFiles/actions) [![Release Build](https://github.com/register4bbs/MoDuFiles/actions/workflows/release.yml/badge.svg)](https://github.com/register4bbs/MoDuFiles/releases) [![License](https://img.shields.io/github/license/register4bbs/MoDuFiles?color=blue)](LICENSE)
 
-> **Fork notice**: MuDoFiles is a fork of [Material Files](https://github.com/zhanghai/MaterialFiles) by Hai Zhang, maintained by [register4bbs](https://github.com/register4bbs). It remains licensed under [GPL-3.0](LICENSE); the original author's copyright and license are preserved, and all MuDoFiles modifications are also distributed under GPL-3.0. Please support the original project.
+> **Fork notice**: MoDuFiles is a fork of [Material Files](https://github.com/zhanghai/MaterialFiles) by Hai Zhang, maintained by [register4bbs](https://github.com/register4bbs). It remains licensed under [GPL-3.0](LICENSE); the original author's copyright and license are preserved, and all MoDuFiles modifications are also distributed under GPL-3.0. Please support the original project.
 
 An open source Material Design file manager for Android, keeping everything Material Files can do (root access, archives, FTP/SFTP/SMB/WebDAV, breadcrumbs, Linux-aware permissions, SELinux, etc.) while adding the features below.
 
-## MuDoFiles highlights (not available in upstream Material Files)
+## MoDuFiles highlights (not available in upstream Material Files)
 
 ### Transfers you can actually watch
 - **In-app transfer progress bar** docked at the top of the file list (it pushes content down instead of covering it): transferred / total size, live speed and smoothed ETA.
@@ -18,7 +18,7 @@ An open source Material Design file manager for Android, keeping everything Mate
 
 ### Network reliability (MoDuFTP lineage)
 - **IPv4-first name resolution** with per-app mode: Prefer IPv4 / IPv4 only / IPv6 only / System default (settings), applied to FTP/SFTP connections and WebDAV DNS.
-- **FTP PASV intranet-address fallback**: when a server reports an unreachable private address for data connections, MuDoFiles falls back to the control connection peer automatically.
+- **FTP PASV intranet-address fallback**: when a server reports an unreachable private address for data connections, MoDuFiles falls back to the control connection peer automatically.
 - **Session keep-alive**: TCP keep-alive on every FTP socket and a 60-second SSHJ transport keep-alive for SFTP, so pooled connections survive idle periods.
 - **Connection diagnostics** per server (overflow menu ⋮ → Diagnostics): DNS → TCP → service banner → authentication → directory access, each step timed with a readable conclusion.
 - **SFTP host-key trust-on-first-use**: host fingerprints are remembered; a changed fingerprint blocks the connection until trust is re-established (upstream accepts any host key).
@@ -37,13 +37,13 @@ An open source Material Design file manager for Android, keeping everything Mate
 - **Install confirmation dialog** with the APK's app name, version, size, package name and a comparison against the installed version.
 
 ### Engineering
-- Releases are built by CI as **100% F-Droid-pure** APKs (every nonfree dependency stripped exactly like the official F-Droid recipe), signed with a maintainer key, named `MuDoFiles-v1.0.x-release.apk` where `x` is the build count, and published automatically with per-version changelogs.
-- Upstream changes are **merged automatically every Monday 02:00 (Beijing time)**, keeping all MuDoFiles features; conflicts fail the sync visibly instead of silently overwriting.
+- Releases are built by CI as **100% F-Droid-pure** APKs (every nonfree dependency stripped exactly like the official F-Droid recipe), signed with a maintainer key, named `MoDuFiles-v1.0.x-release.apk` where `x` is the build count, and published automatically with per-version changelogs.
+- Upstream changes are **merged automatically every Monday 02:00 (Beijing time)**, keeping all MoDuFiles features; conflicts fail the sync visibly instead of silently overwriting.
 - Every push runs an **emulator startup smoke test** that installs and launches the app and fails the pipeline on any crash.
 
 ## Download
 
-Get the latest APK from [Releases](https://github.com/register4bbs/MuDoFiles/releases).
+Get the latest APK from [Releases](https://github.com/register4bbs/MoDuFiles/releases).
 
 ## Building
 
@@ -52,7 +52,7 @@ Requires JDK 17+ and an Android SDK (compileSdk 37, NDK 30). `./gradlew assemble
 ## License
 
     Copyright (C) 2018 Hai Zhang
-    Copyright (C) 2026 register4bbs (MuDoFiles modifications)
+    Copyright (C) 2026 register4bbs (MoDuFiles modifications)
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -67,4 +67,4 @@ Requires JDK 17+ and an Android SDK (compileSdk 37, NDK 30). `./gradlew assemble
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-The full upstream license text in [LICENSE](LICENSE) is unmodified. MuDoFiles renames the application and its package (`io.github.register4bbs.modufiles`) as the upstream README recommends for forks signed with a different certificate.
+The full upstream license text in [LICENSE](LICENSE) is unmodified. MoDuFiles renames the application and its package (`io.github.register4bbs.modufiles`) as the upstream README recommends for forks signed with a different certificate.

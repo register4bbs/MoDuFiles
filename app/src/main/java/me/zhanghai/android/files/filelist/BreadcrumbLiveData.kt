@@ -37,7 +37,7 @@ class BreadcrumbLiveData(
                 nameProducers.clear()
                 nameProducers.add { navigationRoot.getName(it) }
             } else if (nameProducers.isEmpty()) {
-                // MoDoFiles change: label the first breadcrumb segment with the server name
+                // MoDuFiles change: label the first breadcrumb segment with the server name
                 // (custom name or host) for remote paths, instead of a bare "/".
                 paths.add(path)
                 val server = ServerConnections.findServerContaining(path)

@@ -12,7 +12,7 @@ import java8.nio.file.Path
 /**
  * Locally opened directories shown in the navigation drawer, most recent first.
  *
- * MoDoFiles change: kept in memory only, so the list survives the app going to the background
+ * MoDuFiles change: kept in memory only, so the list survives the app going to the background
  * but starts empty again when the process is restarted (per user request). The limit of 10
  * entries matches the previous persisted behavior.
  */
@@ -44,7 +44,7 @@ object OpenedDirectories {
         }
     }
 
-    /** Clears the list (MoDoFiles exit action). */
+    /** Clears the list (MoDuFiles exit action). */
     @JvmStatic
     fun clear() {
         synchronized(this) {

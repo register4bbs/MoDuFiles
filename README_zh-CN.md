@@ -1,12 +1,12 @@
-# MuDoFiles
+# MoDuFiles
 
 [English](README.md)
 
-> **Fork 声明**：MuDoFiles 是张海（Hai Zhang）[Material Files](https://github.com/zhanghai/MaterialFiles) 的复刻，由 [register4bbs](https://github.com/register4bbs) 维护，遵循 [GPL-3.0](LICENSE) 分发，原项目版权声明与许可证保持不变。请支持原作者。
+> **Fork 声明**：MoDuFiles 是张海（Hai Zhang）[Material Files](https://github.com/zhanghai/MaterialFiles) 的复刻，由 [register4bbs](https://github.com/register4bbs) 维护，遵循 [GPL-3.0](LICENSE) 分发，原项目版权声明与许可证保持不变。请支持原作者。
 
-一个开源的 Material Design 安卓文件管理器。除上游 Material Files 的全部能力（Root、压缩包、FTP/SFTP/SMB/WebDAV、面包屑、Linux 权限与 SELinux 等）之外，MuDoFiles 新增以下特色功能。
+一个开源的 Material Design 安卓文件管理器。除上游 Material Files 的全部能力（Root、压缩包、FTP/SFTP/SMB/WebDAV、面包屑、Linux 权限与 SELinux 等）之外，MoDuFiles 新增以下特色功能。
 
-## MuDoFiles 新增特性（上游没有的）
+## MoDuFiles 新增特性（上游没有的）
 
 ### 看得见、断不掉的传输
 - **应用内传输进度条**（固定在文件列表上方，**占据布局空间把内容顶下去，不再遮挡列表**）：已传/总量、实时速度（3 秒滑动窗口混合）、平滑 ETA。
@@ -35,17 +35,17 @@
 - **APK 安装确认框**：显示应用名、版本、大小、包名，并与已安装版本比对给出提示。
 
 ### 工程化
-- Release 由 CI 自动构建为 **100% F-Droid 纯净包**（按官方 F-Droid 配方剥离全部非自由依赖），用维护者密钥签名，命名为 `MuDoFiles-v1.0.x-release.apk`（x = 编译次数），自动发布并附**相对上一版的 Changelog**。
-- 上游更新**每周一 02:00（北京时间）自动合并**，MuDoFiles 新功能全部保留；冲突时同步任务显式失败而非静默覆盖。
+- Release 由 CI 自动构建为 **100% F-Droid 纯净包**（按官方 F-Droid 配方剥离全部非自由依赖），用维护者密钥签名，命名为 `MoDuFiles-v1.0.x-release.apk`（x = 编译次数），自动发布并附**相对上一版的 Changelog**。
+- 上游更新**每周一 02:00（北京时间）自动合并**，MoDuFiles 新功能全部保留；冲突时同步任务显式失败而非静默覆盖。
 - 每次推送自动跑**模拟器启动冒烟测试**（安装→启动→抓崩溃），闪退类问题会被流水线直接拦下。
 
 ## 下载与构建
 
-正式包见 [Releases](https://github.com/register4bbs/MuDoFiles/releases)。构建需要 JDK 17+ 与 Android SDK（compileSdk 37、NDK 30）；release 签名读取 `STORE_FILE`/`STORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD`（参考 `signing.properties.example`）。
+正式包见 [Releases](https://github.com/register4bbs/MoDuFiles/releases)。构建需要 JDK 17+ 与 Android SDK（compileSdk 37、NDK 30）；release 签名读取 `STORE_FILE`/`STORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD`（参考 `signing.properties.example`）。
 
 ## 许可证
 
     Copyright (C) 2018 Hai Zhang
-    Copyright (C) 2026 register4bbs（MuDoFiles 修改部分）
+    Copyright (C) 2026 register4bbs（MoDuFiles 修改部分）
 
 本项目遵循 GNU GPL v3（或更新版本），完整原文见 [LICENSE](LICENSE)。按照上游 README 的建议，使用自有证书签名的复刻已重命名应用与软件包名（`io.github.register4bbs.modufiles`），避免与原版冲突。

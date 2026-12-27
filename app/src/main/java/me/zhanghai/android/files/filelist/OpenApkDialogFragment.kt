@@ -41,7 +41,7 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
     }
 
     /**
-     * MoDoFiles change (derived from MoDuFTP/MoDuBox): show the APK's app name, version, size and
+     * MoDuFiles change (derived from MoDuFTP/MoDuBox): show the APK's app name, version, size and
      * package name before installing, and compare the version against the one already installed.
      */
     private fun buildMessage(): CharSequence {

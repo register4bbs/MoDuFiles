@@ -57,7 +57,7 @@ val appInitializers = listOf(
 private const val COMMON_DEFAULTS_VERSION = 2
 
 /**
- * MoDoFiles change, applied once per version bump:
+ * MoDuFiles change, applied once per version bump:
  *  1. Hide the Linux file system root ("根目录") — without root it only produces permission
  *     errors; it can be shown again via "Add storage" → "Root".
  *  2. Normalize the sort of the common directories (DCIM/Pictures/Documents/Downloads) to

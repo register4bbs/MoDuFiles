@@ -54,7 +54,7 @@
             android:layout_height="match_parent"
             android:orientation="vertical">
 
-            <!-- MoDoFiles: the transfer progress banner takes layout space (instead of
+            <!-- MoDuFiles: the transfer progress banner takes layout space (instead of
                  floating over the list) so that list content moves down and is never covered. -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/transferProgressLayout"

@@ -323,7 +323,7 @@ private val defaultStandardDirectories: List<StandardDirectory>
         }
 
 // @see android.os.Environment#STANDARD_DIRECTORIES
-// MoDoFiles change: only the most commonly used directories are shown by default.
+// MoDuFiles change: only the most commonly used directories are shown by default.
 private val DEFAULT_STANDARD_DIRECTORIES = listOf(
     StandardDirectory(
         R.drawable.camera_icon_white_24dp, R.string.navigation_standard_directory_dcim,
@@ -448,7 +448,7 @@ private class ExitMenuItem : MenuItem(
         get() = "ExitMenuItem".hashCode().toLong()
 
     override fun onClick(listener: Listener) {
-        // MoDoFiles exit action (modeled after MoDuFTP/MoDuBox): release everything the app
+        // MoDuFiles exit action (modeled after MoDuFTP/MoDuBox): release everything the app
         // occupies - stop transfers, disconnect servers, clear transient state - then leave to
         // the launcher; killing the process below guarantees a cold start on next launch.
         FileJobService.cancelAllJobs()

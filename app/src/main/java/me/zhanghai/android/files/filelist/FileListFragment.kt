@@ -596,7 +596,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         updateBottomToolbar()
         if (path.isLinuxPath) {
             // Record locally opened directories so that they show up in the navigation drawer
-            // (with a close action), most recent first. Kept in memory only (MoDoFiles change):
+            // (with a close action), most recent first. Kept in memory only (MoDuFiles change):
             // the list survives backgrounding but starts empty after a process restart.
             OpenedDirectories.add(path)
         }
@@ -985,7 +985,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     /**
-     * Renames a local .apk file by its app info in the MoDoFiles release naming format
+     * Renames a local .apk file by its app info in the MoDuFiles release naming format
      * `应用名-v版本名-release.apk` (derived from MoDuBox's "rename by app info").
      */
     private fun renameFileByAppInfo(file: FileItem) {
@@ -1141,7 +1141,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             binding.transferProgressCloseImage.isVisible = false
             binding.transferProgressCloseImage.setOnClickListener(null)
         } else {
-            // MoDoFiles change (modeled after MoDuFTP): finished transfers keep a result line
+            // MoDuFiles change (modeled after MoDuFTP): finished transfers keep a result line
             // on screen (size, elapsed time and average speed) until the user closes it with ✕.
             val finished = finishedJobs.last()
             binding.transferProgressText.text = getString(

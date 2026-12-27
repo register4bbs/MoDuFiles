@@ -89,7 +89,7 @@ object Client {
     }
 
     /**
-     * MoDoFiles connection diagnostics (modeled after MoDuFTP): DNS, TCP/TLS and HTTP service
+     * MoDuFiles connection diagnostics (modeled after MoDuFTP): DNS, TCP/TLS and HTTP service
      * reachability, with per-step timings.
      */
     fun diagnose(authority: Authority, authentication: Authentication): String {

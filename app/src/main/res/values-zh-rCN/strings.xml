@@ -7,7 +7,7 @@
 
 <resources>
 
-    <string name="app_name">MuDoFiles</string>
+    <string name="app_name">MoDuFiles</string>
 
     <string name="close">关闭</string>
     <string name="copy">复制</string>
@@ -674,7 +674,10 @@
     <string name="app_manager_backup_apk">备份 APK</string>
     <string name="app_manager_uninstall">卸载</string>
     <string name="app_manager_open">打开</string>
-    <string name="app_manager_backup_done_format">备份完成：%1$s</string>
+    <string name="app_manager_backup_done_title">备份完成</string>
+    <string name="app_manager_backup_failed_title">备份失败</string>
+    <string name="app_manager_backup_done_format">已保存为\n%1$s</string>
+    <string name="app_manager_open_backup_folder">打开备份目录</string>
     <string name="app_manager_backup_failed_format">备份失败：%1$s</string>
     <string name="app_manager_no_open_intent">无法打开（该应用没有启动界面）</string>
     <string name="app_manager_list_empty">没有可显示的应用</string>

@@ -631,7 +631,7 @@ object Client {
     }
 
     /**
-     * MoDoFiles connection diagnostics (modeled after MoDuFTP): DNS, TCP and authentication,
+     * MoDuFiles connection diagnostics (modeled after MoDuFTP): DNS, TCP and authentication,
      * with per-step timings.
      */
     fun diagnose(authority: Authority, password: String): String {

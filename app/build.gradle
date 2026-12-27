@@ -20,7 +20,7 @@ android {
         // Not supporting the ACCESS_LOCAL_NETWORK runtime permission yet.
         //noinspection OldTargetApi
         targetSdk 36
-        // MuDoFiles release workflow injects mudofilesVersionName=1.0.x / mudofilesVersionCode=x,
+        // MoDuFiles release workflow injects mudofilesVersionName=1.0.x / mudofilesVersionCode=x,
         // where x is the release build count (see .github/workflows/release.yml).
         def mudofilesVersionName = (project.findProperty('mudofilesVersionName') ?: '1.7.5') as String
         def mudofilesVersionCode = (project.findProperty('mudofilesVersionCode') ?: '40') as String

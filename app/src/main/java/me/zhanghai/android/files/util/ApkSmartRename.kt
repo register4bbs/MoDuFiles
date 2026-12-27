@@ -6,7 +6,7 @@
 package me.zhanghai.android.files.util
 
 /**
- * "Rename by app info" naming logic (derived from MoDuBox's ApkSmartName, following MoDoFiles'
+ * "Rename by app info" naming logic (derived from MoDuBox's ApkSmartName, following MoDuFiles'
  * release naming style): `应用名-v版本名.apk`, e.g. `地图-v3.17.891.apk`.
  */
 object ApkSmartRename {
