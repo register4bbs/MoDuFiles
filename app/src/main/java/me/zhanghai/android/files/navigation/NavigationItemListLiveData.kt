@@ -18,7 +18,7 @@ object NavigationItemListLiveData : MediatorLiveData<List<NavigationItem?>>() {
         addSource(StorageVolumeListLiveData) { loadValue() }
         addSource(StandardDirectoriesLiveData) { loadValue() }
         addSource(Settings.BOOKMARK_DIRECTORIES) { loadValue() }
-        addSource(Settings.OPENED_DIRECTORIES) { loadValue() }
+        addSource(OpenedDirectories.liveData) { loadValue() }
         addSource(ServerConnections.changedLiveData) { loadValue() }
     }
 

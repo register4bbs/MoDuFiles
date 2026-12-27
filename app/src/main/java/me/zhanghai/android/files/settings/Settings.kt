@@ -28,18 +28,11 @@ import me.zhanghai.android.files.util.IpMode
 
 object Settings {
     val STORAGES: SettingLiveData<List<Storage>> =
-        EncryptedParcelValueSettingLiveData(
+        StorageListSettingLiveData(
             R.string.pref_key_storages,
             // The Linux file system root is hidden by default: without root access most of its
             // directories cannot be listed and only produce errors (MoDoFiles change).
             listOf(FileSystemRoot(null, false), PrimaryStorageVolume(null, true))
-        )
-
-    /** Locally opened directories shown in the navigation drawer, most recent first. */
-    val OPENED_DIRECTORIES: SettingLiveData<List<Path>> =
-        ParcelValueSettingLiveData(
-            R.string.pref_key_opened_directories,
-            emptyList()
         )
 
     val FILE_LIST_DEFAULT_DIRECTORY: SettingLiveData<Path> =

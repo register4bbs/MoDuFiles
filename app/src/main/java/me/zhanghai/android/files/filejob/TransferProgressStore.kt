@@ -26,7 +26,9 @@ object TransferProgressStore {
         /** Blended speed in bytes per second; 0 while still warming up. */
         val speedBps: Long,
         /** Smoothed ETA in seconds; null while unknown. */
-        val etaSeconds: Long?
+        val etaSeconds: Long?,
+        val directoryCount: Int,
+        val fileCount: Int
     ) {
         val isIndeterminate: Boolean
             get() = total <= 0
@@ -46,7 +48,9 @@ object TransferProgressStore {
         val total: Long,
         val elapsedSeconds: Long,
         val averageSpeedBps: Long,
-        val finishedAt: Long
+        val finishedAt: Long,
+        val directoryCount: Int,
+        val fileCount: Int
     )
 
     class State(
@@ -61,7 +65,9 @@ object TransferProgressStore {
         val window: RateWindow,
         var lastEtaSeconds: Long?,
         var lastSpeedBps: Long,
-        var startedElapsedRealtime: Long
+        var startedElapsedRealtime: Long,
+        var lastDirectoryCount: Int,
+        var lastFileCount: Int
     )
 
     private val jobs = LinkedHashMap<Int, JobInternal>()
@@ -77,11 +83,21 @@ object TransferProgressStore {
      * whole job (all files it covers), matching what the notification shows.
      */
     @JvmStatic
-    fun update(id: Int, title: CharSequence, transferred: Long, total: Long) {
+    fun update(
+        id: Int,
+        title: CharSequence,
+        transferred: Long,
+        total: Long,
+        directoryCount: Int,
+        fileCount: Int
+    ) {
         val now = SystemClock.elapsedRealtime()
         synchronized(jobs) {
             val internal = jobs.getOrPut(id) {
-                JobInternal(title, transferred, total, RateWindow(), null, 0, now)
+                JobInternal(
+                    title, transferred, total, RateWindow(), null, 0, now,
+                    directoryCount, fileCount
+                )
             }
             internal.title = title
             internal.transferred = transferred
@@ -98,6 +114,8 @@ object TransferProgressStore {
             internal.lastEtaSeconds = smoothEtaSeconds(
                 internal.lastEtaSeconds, rawEtaMs?.let { msToSeconds(it) }
             )
+            internal.lastDirectoryCount = directoryCount
+            internal.lastFileCount = fileCount
             mutableLiveData.postValue(toStateLocked())
         }
     }
@@ -119,7 +137,9 @@ object TransferProgressStore {
                     internal.total,
                     msToSeconds(elapsedMs),
                     if (elapsedMs > 0) internal.transferred * 1000 / elapsedMs else 0,
-                    now
+                    now,
+                    internal.lastDirectoryCount,
+                    internal.lastFileCount
                 )
                 // Keep the result list bounded.
                 while (finishedJobs.size > FINISHED_JOB_LIMIT) {
@@ -149,7 +169,8 @@ object TransferProgressStore {
     )
 
     private fun JobInternal.toJob(): Job = Job(
-        title, transferred, total, lastSpeedBps, lastEtaSeconds
+        title, transferred, total, lastSpeedBps, lastEtaSeconds,
+        lastDirectoryCount, lastFileCount
     )
 
     /** Jitter filtering from MoDuFTP: a change under 20% is ignored, otherwise only half is applied. */

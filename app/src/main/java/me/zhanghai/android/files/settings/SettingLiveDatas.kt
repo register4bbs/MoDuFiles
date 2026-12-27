@@ -17,6 +17,7 @@ import androidx.core.content.edit
 import androidx.core.content.res.ResourcesCompat
 import me.zhanghai.android.files.app.appClassLoader
 import me.zhanghai.android.files.app.application
+import me.zhanghai.android.files.storage.Storage
 import me.zhanghai.android.files.util.Base64
 import me.zhanghai.android.files.util.Cryptor
 import me.zhanghai.android.files.util.asBase64
@@ -328,32 +329,53 @@ open class ParcelValueSettingLiveData<T>(
  * AES-256-GCM key held in Android Keystore (MoDuFTP-style credential protection). Values written
  * by older versions are read as legacy plain text and get re-encrypted on the next write.
  */
-class EncryptedParcelValueSettingLiveData<T>(
+/**
+ * Backing store for the saved storages (servers etc.).
+ *
+ * MoDoFiles reliability fix: writes are plain parcel values again (the Android Keystore
+ * encryption used in v1.0.5-1.0.12 caused reported losses of added servers on some devices).
+ * Reads still tolerate the encrypted format written by those versions, and every write is also
+ * mirrored to a second key so that the list can be recovered if the primary value ever fails to
+ * parse.
+ */
+class StorageListSettingLiveData(
     nameSuffix: String?,
     @StringRes keyRes: Int,
     keySuffix: String?,
-    private val defaultValue: T
-) : ParcelValueSettingLiveData<T>(nameSuffix, keyRes, keySuffix, defaultValue) {
-    constructor(@StringRes keyRes: Int, defaultValue: T) : this(null, keyRes, null, defaultValue)
+    private val defaultValue: List<Storage>
+) : ParcelValueSettingLiveData<List<Storage>>(nameSuffix, keyRes, keySuffix, defaultValue) {
+    constructor(@StringRes keyRes: Int, defaultValue: List<Storage>) : this(
+        null, keyRes, null, defaultValue
+    )
+
+    private fun parseOrNull(value: String?): List<Storage>? = try {
+        value?.let { stored ->
+            // Tolerate the encrypted format written by v1.0.5-1.0.12.
+            Cryptor.decryptOrPlain(stored).asBase64().toParcelValue()
+        }
+    } catch (e: Exception) {
+        e.printStackTrace()
+        null
+    }
 
     override fun getValue(
         sharedPreferences: SharedPreferences,
         key: String,
-        defaultValue: T
-    ): T =
-        try {
-            sharedPreferences.getString(key, null)?.let { stored ->
-                Cryptor.decryptOrPlain(stored).asBase64().toParcelValue()
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            null
-        } ?: defaultValue
+        defaultValue: List<Storage>
+    ): List<Storage> =
+        parseOrNull(sharedPreferences.getString(key, null))
+            ?: parseOrNull(sharedPreferences.getString(key + MIRROR_SUFFIX, null))
+            ?: defaultValue
 
-    override fun putValue(sharedPreferences: SharedPreferences, key: String, value: T) {
+    override fun putValue(sharedPreferences: SharedPreferences, key: String, value: List<Storage>) {
         val plainBase64 = value?.toParcelBase64()?.value
         sharedPreferences.edit {
-            putString(key, plainBase64?.let { Cryptor.encrypt(it) })
+            putString(key, plainBase64)
+            putString(key + MIRROR_SUFFIX, plainBase64)
         }
+    }
+
+    companion object {
+        private const val MIRROR_SUFFIX = "_mirror"
     }
 }

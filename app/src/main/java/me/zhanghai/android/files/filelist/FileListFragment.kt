@@ -87,6 +87,7 @@ import me.zhanghai.android.files.navigation.BookmarkDirectories
 import me.zhanghai.android.files.navigation.BookmarkDirectory
 import me.zhanghai.android.files.navigation.NavigationFragment
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
+import me.zhanghai.android.files.navigation.OpenedDirectories
 import me.zhanghai.android.files.provider.archive.createArchiveRootPath
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.linux.isLinuxPath
@@ -595,14 +596,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         updateBottomToolbar()
         if (path.isLinuxPath) {
             // Record locally opened directories so that they show up in the navigation drawer
-            // (with a close action), most recent first.
-            val openedDirectories = Settings.OPENED_DIRECTORIES.valueCompat
-                .filter { it != path }
-                .toMutableList()
-            openedDirectories.add(0, path)
-            Settings.OPENED_DIRECTORIES.putValue(
-                openedDirectories.take(OPENED_DIRECTORIES_LIMIT)
-            )
+            // (with a close action), most recent first. Kept in memory only (MoDoFiles change):
+            // the list survives backgrounding but starts empty after a process restart.
+            OpenedDirectories.add(path)
         }
     }
 
@@ -1147,8 +1143,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             // MoDoFiles change (modeled after MoDuFTP): finished transfers keep a result line
             // on screen (size, elapsed time and average speed) until the user closes it with ✕.
             val finished = finishedJobs.last()
-            binding.transferProgressText.text =
-                getString(R.string.transfer_progress_finished_title)
+            binding.transferProgressText.text = getString(
+                R.string.transfer_progress_finished_title_format,
+                finished.directoryCount, finished.fileCount
+            )
             binding.transferProgressDetailText.text = getString(
                 R.string.transfer_progress_finished_detail_format,
                 finished.transferred.asFileSize().formatHumanReadable(requireContext()),
@@ -1781,8 +1779,6 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             "me.zhanghai.android.files.intent.action.VIEW_DOWNLOADS"
 
         private const val IMAGE_VIEWER_ACTIVITY_PATH_LIST_SIZE_MAX = 1000
-
-        private const val OPENED_DIRECTORIES_LIMIT = 10
     }
 
     private class RequestAllFilesAccessContract : ActivityResultContract<Unit, Boolean>() {

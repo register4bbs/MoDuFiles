@@ -24,6 +24,7 @@ import me.zhanghai.android.files.file.JavaFile
 import me.zhanghai.android.files.file.asFileSize
 import me.zhanghai.android.files.filejob.FileJobService
 import me.zhanghai.android.files.ftpserver.FtpServerActivity
+import me.zhanghai.android.files.navigation.OpenedDirectories
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.settings.SettingsActivity
 import me.zhanghai.android.files.settings.StandardDirectoryListActivity
@@ -82,7 +83,7 @@ private val storageItems: List<NavigationItem>
 
 private val openedDirectoryItems: List<NavigationItem>
     @Size(min = 0)
-    get() = Settings.OPENED_DIRECTORIES.valueCompat.map { OpenedDirectoryItem(it) }
+    get() = OpenedDirectories.liveData.value.orEmpty().map { OpenedDirectoryItem(it) }
 
 private abstract class PathItem(val path: Path) : NavigationItem() {
     override fun isChecked(listener: Listener): Boolean = listener.currentPath == path
@@ -305,17 +306,14 @@ private val DEFAULT_STANDARD_DIRECTORIES = listOf(
         Environment.DIRECTORY_PICTURES, true
     ),
     StandardDirectory(
-        R.drawable.image_icon_white_24dp,
-        R.string.navigation_standard_directory_screenshots, SCREENSHOTS_RELATIVE_PATH, true
+        R.drawable.document_icon_white_24dp,
+        R.string.navigation_standard_directory_documents, Environment.DIRECTORY_DOCUMENTS, true
     ),
     StandardDirectory(
         R.drawable.download_icon_white_24dp, R.string.navigation_standard_directory_downloads,
         Environment.DIRECTORY_DOWNLOADS, true
     )
 )
-
-// Screenshots live in a subdirectory of the public pictures directory.
-const val SCREENSHOTS_RELATIVE_PATH = "Pictures/Screenshots"
 
 internal fun getExternalStorageDirectory(relativePath: String): String =
     @Suppress("DEPRECATION")
@@ -343,9 +341,7 @@ private class OpenedDirectoryItem(
         get() = NavigationItem.OverflowAction.CLOSE
 
     override fun onOverflowAction(listener: Listener) {
-        Settings.OPENED_DIRECTORIES.valueCompat
-            .filter { it != directory }
-            .let { Settings.OPENED_DIRECTORIES.putValue(it) }
+        OpenedDirectories.remove(directory)
     }
 }
 

@@ -78,7 +78,7 @@ class FileSortOptionsLiveData(pathLiveData: LiveData<Path>) : MediatorLiveData<F
             getExternalStorageDirectory(Environment.DIRECTORY_DCIM),
             getExternalStorageDirectory(Environment.DIRECTORY_PICTURES),
             getExternalStorageDirectory(Environment.DIRECTORY_DOWNLOADS),
-            getExternalStorageDirectory("Pictures/Screenshots")
+            getExternalStorageDirectory(Environment.DIRECTORY_DOCUMENTS)
         )
 
         private fun isTimeDescendingDefaultPath(path: Path): Boolean {

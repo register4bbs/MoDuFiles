@@ -208,7 +208,8 @@ private fun FileJob.postReconnectingNotification(
     )
     val progressTitle = "${title.trimEnd()} · $text"
     TransferProgressStore.update(
-        id, progressTitle, transferInfo.transferredSize, transferInfo.size
+        id, progressTitle, transferInfo.transferredSize, transferInfo.size,
+        transferInfo.directoryCount, transferInfo.transferredFileOnlyCount
     )
     postNotification(progressTitle, text, null, null, 0, 0, true, true)
 }
@@ -363,7 +364,7 @@ private fun FileJob.scanPath(
     scanInfo: ScanInfo,
     @PluralsRes notificationTitleRes: Int
 ) {
-    scanInfo.incrementFileCount()
+    scanInfo.incrementFileCount(attributes.isDirectory)
     scanInfo.addToSize(attributes.size())
     postScanNotification(scanInfo, notificationTitleRes)
 }
@@ -381,13 +382,18 @@ private fun FileJob.postScanNotification(scanInfo: ScanInfo, @PluralsRes titleRe
 private class ScanInfo {
     var fileCount = 0
         private set
+    var directoryCount = 0
+        private set
     var size = 0L
         private set
 
     private var lastNotificationTimeMillis = 0L
 
-    fun incrementFileCount() {
+    fun incrementFileCount(isDirectory: Boolean) {
         ++fileCount
+        if (isDirectory) {
+            ++directoryCount
+        }
     }
 
     fun addToSize(size: Long) {
@@ -453,7 +459,10 @@ private fun FileJob.postTransferSizeNotification(
         max = maxLong.toInt()
         progress = progressLong.toInt()
     }
-    TransferProgressStore.update(id, title, transferredSize, size)
+    TransferProgressStore.update(
+        id, title, transferredSize, size,
+        transferInfo.directoryCount, transferInfo.transferredFileOnlyCount
+    )
     postNotification(title, text, null, null, max, progress, false, true)
 }
 
@@ -491,7 +500,8 @@ private fun FileJob.postTransferCountNotification(
         indeterminate = false
     }
     TransferProgressStore.update(
-        id, title, transferInfo.transferredSize, transferInfo.size
+        id, title, transferInfo.transferredSize, transferInfo.size,
+        transferInfo.directoryCount, transferInfo.transferredFileOnlyCount
     )
     postNotification(title, text, null, null, max, progress, indeterminate, true)
 }
@@ -499,7 +509,11 @@ private fun FileJob.postTransferCountNotification(
 private class TransferInfo(scanInfo: ScanInfo, val target: Path?) {
     var fileCount: Int = scanInfo.fileCount
         private set
+    var directoryCount: Int = scanInfo.directoryCount
+        private set
     var transferredFileCount = 0
+        private set
+    var transferredDirectoryCount = 0
         private set
     var size: Long = scanInfo.size
         private set
@@ -511,6 +525,14 @@ private class TransferInfo(scanInfo: ScanInfo, val target: Path?) {
     fun incrementTransferredFileCount() {
         ++transferredFileCount
     }
+
+    fun incrementTransferredDirectoryCount() {
+        ++transferredDirectoryCount
+    }
+
+    /** Number of (regular) files transferred so far, directories excluded. */
+    val transferredFileOnlyCount: Int
+        get() = transferredFileCount - transferredDirectoryCount
 
     fun addTransferredFile(path: Path) {
         ++transferredFileCount
@@ -1379,7 +1401,11 @@ private fun FileJob.copyOrMove(
             } else {
                 source.moveTo(target, *options)
             }
-            transferInfo.incrementTransferredFileCount()
+            if (source.isDirectory(LinkOption.NOFOLLOW_LINKS)) {
+                transferInfo.incrementTransferredDirectoryCount()
+            } else {
+                transferInfo.incrementTransferredFileCount()
+            }
             postCopyMoveNotification(transferInfo, source, type)
         } catch (e: FileAlreadyExistsException) {
             val sourceFile = source.loadFileItem()
@@ -2435,6 +2461,9 @@ private fun FileJob.postWriteNotification(transferInfo: TransferInfo) {
     )
     val max = size.toInt()
     val progress = transferredSize.toInt()
-    TransferProgressStore.update(id, title, transferredSize, size)
+    TransferProgressStore.update(
+        id, title, transferredSize, size,
+        transferInfo.directoryCount, transferInfo.transferredFileOnlyCount
+    )
     postNotification(title, text, null, null, max, progress, false, true)
 }
