@@ -71,6 +71,10 @@ class AddStorageDialogFragment : AppCompatDialogFragment() {
             R.string.storage_add_storage_webdav_server to
                 EditWebDavServerActivity::class.createIntent()
                     .putArgs(EditWebDavServerFragment.Args()),
+            R.string.storage_transfer_import_title to
+                StorageTransferActivity.createImportIntent(),
+            R.string.storage_transfer_export_title to
+                StorageTransferActivity.createExportIntent(),
         )
     }
 }

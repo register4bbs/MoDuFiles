@@ -812,6 +812,18 @@
     <string name="transfer_progress_eta_minutes_format">%1$d min %2$d s left</string>
     <string name="transfer_progress_eta_seconds_format">%1$d s left</string>
     <string name="navigation_overflow_disconnect">Disconnect</string>
+    <string name="storage_transfer_title">Storage transfer</string>
+    <string name="storage_transfer_import_title">Import servers (JSON)</string>
+    <string name="storage_transfer_export_title">Export servers (JSON)</string>
+    <string name="storage_transfer_export_include_passwords">Include passwords (stored in the file in plain text; keep it safe)</string>
+    <string name="storage_transfer_export_none">No server storages to export</string>
+    <string name="storage_transfer_export_done_format">Exported, %1$d characters written</string>
+    <string name="storage_transfer_import_done_format">Imported %1$d server(s), replaced %2$d</string>
+    <string name="storage_transfer_failed_format">Failed: %1$s</string>
+    <string name="storage_transfer_invalid_file">The file does not contain a valid servers array</string>
+    <string name="storage_transfer_version_too_new">File format version %1$d is newer than supported</string>
+    <string name="storage_transfer_unknown_type">Unknown server type: %1$s</string>
+    <string name="storage_transfer_no_servers">No servers found in the file</string>
 
     <string name="shortcut_downloads_title" translatable="false">@string/navigation_standard_directory_downloads</string>
     <string name="shortcut_ftp_server_title" translatable="false">@string/ftp_server_title</string>

@@ -652,4 +652,16 @@
     <string name="transfer_progress_eta_minutes_format">剩余 %1$d 分 %2$d 秒</string>
     <string name="transfer_progress_eta_seconds_format">剩余 %1$d 秒</string>
     <string name="navigation_overflow_disconnect">断开连接</string>
+    <string name="storage_transfer_title">存储空间导入导出</string>
+    <string name="storage_transfer_import_title">导入服务器（JSON）</string>
+    <string name="storage_transfer_export_title">导出服务器（JSON）</string>
+    <string name="storage_transfer_export_include_passwords">包含密码（以明文写入文件，请妥善保管）</string>
+    <string name="storage_transfer_export_none">没有可导出的服务器</string>
+    <string name="storage_transfer_export_done_format">导出完成，共写入 %1$d 字符</string>
+    <string name="storage_transfer_import_done_format">已导入 %1$d 个服务器，其中替换 %2$d 个</string>
+    <string name="storage_transfer_failed_format">失败：%1$s</string>
+    <string name="storage_transfer_invalid_file">文件中没有有效的 servers 数组</string>
+    <string name="storage_transfer_version_too_new">文件格式版本 %1$d 高于当前支持</string>
+    <string name="storage_transfer_unknown_type">未知的服务器类型：%1$s</string>
+    <string name="storage_transfer_no_servers">文件中没有服务器</string>
 </resources>
