@@ -99,7 +99,7 @@ jobs:
             if [ -n "$PREV_TAG" ]; then
               echo "Changelog since ${PREV_TAG}:"
               echo
-              git log --no-merges --pretty=format:'- %s' "${PREV_TAG}..HEAD"
+              git log --no-merges --grep='\[skip ci\]' --invert-grep --pretty=format:'- %s' "${PREV_TAG}..HEAD"
               echo
               echo
             fi
