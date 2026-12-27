@@ -10,6 +10,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MediatorLiveData
 import java8.nio.file.Path
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
+import me.zhanghai.android.files.storage.ServerConnections
 import me.zhanghai.android.files.util.valueCompat
 
 class BreadcrumbLiveData(
@@ -35,6 +36,16 @@ class BreadcrumbLiveData(
                 paths.add(navigationRoot.path)
                 nameProducers.clear()
                 nameProducers.add { navigationRoot.getName(it) }
+            } else if (nameProducers.isEmpty()) {
+                // MoDoFiles change: label the first breadcrumb segment with the server name
+                // (custom name or host) for remote paths, instead of a bare "/".
+                paths.add(path)
+                val server = ServerConnections.findServerContaining(path)
+                if (server != null) {
+                    nameProducers.add { server.getName(it) }
+                } else {
+                    nameProducers.add { path.name }
+                }
             } else {
                 paths.add(path)
                 nameProducers.add { path.name }

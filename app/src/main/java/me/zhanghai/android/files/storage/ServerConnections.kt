@@ -61,6 +61,25 @@ object ServerConnections {
     }
 
     /**
+     * Returns the server storage whose root contains [path], or null. Used by the breadcrumb bar
+     * (MoDoFiles) to label the first segment with the server name instead of a bare "/".
+     */
+    fun findServerContaining(path: java8.nio.file.Path): Storage? {
+        for (storage in Settings.STORAGES.valueCompat) {
+            if (storage !is FtpServer && storage !is SftpServer && storage !is SmbServer &&
+                storage !is WebDavServer
+            ) {
+                continue
+            }
+            val serverPath = storage.path ?: continue
+            if (path == serverPath || path.startsWith(serverPath)) {
+                return storage
+            }
+        }
+        return null
+    }
+
+    /**
      * Runs a step-by-step connection diagnosis (DNS, TCP, service handshake, authentication,
      * directory access) and returns a human-readable report, modeled after MoDuFTP's connection
      * diagnostics.
