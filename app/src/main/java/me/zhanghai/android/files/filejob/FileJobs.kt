@@ -384,6 +384,7 @@ private fun FileJob.postTransferSizeNotification(
         max = maxLong.toInt()
         progress = progressLong.toInt()
     }
+    TransferProgressStore.update(id, title, transferredSize, size)
     postNotification(title, text, null, null, max, progress, false, true)
 }
 
@@ -420,6 +421,9 @@ private fun FileJob.postTransferCountNotification(
         progress = transferredFileCount
         indeterminate = false
     }
+    TransferProgressStore.update(
+        id, title, transferInfo.transferredSize, transferInfo.size
+    )
     postNotification(title, text, null, null, max, progress, indeterminate, true)
 }
 
@@ -2330,5 +2334,6 @@ private fun FileJob.postWriteNotification(transferInfo: TransferInfo) {
     )
     val max = size.toInt()
     val progress = transferredSize.toInt()
+    TransferProgressStore.update(id, title, transferredSize, size)
     postNotification(title, text, null, null, max, progress, false, true)
 }

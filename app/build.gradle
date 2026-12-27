@@ -35,8 +35,10 @@ android {
         // Not supporting the ACCESS_LOCAL_NETWORK runtime permission yet.
         //noinspection OldTargetApi
         targetSdk 36
-        versionCode 40
-        versionName '1.7.5'
+        // MuDoFiles release workflow injects mudofilesVersionName=1.0.x / mudofilesVersionCode=x,
+        // where x is the release build count (see .github/workflows/release.yml).
+        versionCode ((project.findProperty('mudofilesVersionCode') ?: '40') as String).toInteger()
+        versionName ((project.findProperty('mudofilesVersionName') ?: '1.7.5') as String)
         resValue 'string', 'app_version', versionName + ' (' + versionCode + ')'
         buildConfigField 'String', 'FILE_PROVIDIER_AUTHORITY', 'APPLICATION_ID + ".file_provider"'
         resValue 'string', 'app_provider_authority', applicationId + '.app_provider'

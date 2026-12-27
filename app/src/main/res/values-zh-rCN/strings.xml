@@ -645,4 +645,5 @@
     <string name="about_author_twitter_title">在 Twitter 上关注</string>
     <string name="about_maintainer_title">Fork 维护者</string>
     <string name="about_maintainer_name_title">汪斌 (register4bbs)</string>
+    <string name="transfer_progress_text_multiple_format">%1$s（还有 %2$d 个）</string>
 </resources>

@@ -5,6 +5,9 @@ on:
     branches: [master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-release:
     runs-on: ubuntu-latest
@@ -20,6 +23,33 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      # F-Droid pure build: strip every dependency that does not meet the F-Droid
+      # free-software guidelines. This replicates the official F-Droid build recipe
+      # for Material Files (fdroiddata metadata):
+      #   rm app/src/main/java/.../nonfree
+      #   find ... -exec sed -i '/\/\/#ifdef NONFREE/,/\/\/#endif/d' {} +
+      # Additionally remove app/google-services.json and the Firebase/Google
+      # services remnants.
+      - name: Strip nonfree dependencies (F-Droid pure build)
+        run: |
+          rm -rf app/src/main/java/me/zhanghai/android/files/nonfree
+          rm -f app/google-services.json
+          find . -type f \( -name '*.gradle' -o -name '*.kt' -o -name '*.java' -o -name '*.xml' \) \
+            -exec sed -i '/\/\/#ifdef NONFREE/,/\/\/#endif/d' {} +
+          echo 'Stripped files still referencing nonfree:'
+          ! grep -rn "NONFREE\|google-services\|crashlytics" --include='*.gradle' --include='*.kt' app/ || true
+
+      - name: Determine release version
+        id: version
+        run: |
+          BUILD_COUNT=$(($(cat app/build-count) + 1))
+          echo "count=$BUILD_COUNT" >> "$GITHUB_OUTPUT"
+          echo "version_name=1.0.$BUILD_COUNT" >> "$GITHUB_OUTPUT"
+          echo "version_code=$BUILD_COUNT" >> "$GITHUB_OUTPUT"
+          echo "apk_name=MuDoFiles-v1.0.$BUILD_COUNT-release.apk" >> "$GITHUB_OUTPUT"
+          echo "tag=v1.0.$BUILD_COUNT" >> "$GITHUB_OUTPUT"
+          echo "MuDoFiles v1.0.$BUILD_COUNT (versionCode $BUILD_COUNT)"
+
       - name: Decode signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -31,15 +61,52 @@ jobs:
           STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
+        run: |
+          ./gradlew assembleRelease \
+            -PmudofilesVersionName=${{ steps.version.outputs.version_name }} \
+            -PmudofilesVersionCode=${{ steps.version.outputs.version_code }}
 
       - name: Clean up keystore
         if: always()
         run: rm -f keystore.p12
 
-      - name: Upload release APK
+      - name: Rename APK
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk \
+            ${{ steps.version.outputs.apk_name }}
+          ls -la ${{ steps.version.outputs.apk_name }}
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: app-release.apk
-          path: app/build/outputs/apk/release/app-release.apk
+          name: ${{ steps.version.outputs.apk_name }}
+          path: ${{ steps.version.outputs.apk_name }}
           retention-days: 30
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view ${{ steps.version.outputs.tag }} --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload ${{ steps.version.outputs.tag }} \
+              ${{ steps.version.outputs.apk_name }} --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create ${{ steps.version.outputs.tag }} \
+              ${{ steps.version.outputs.apk_name }} \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "MuDoFiles v${{ steps.version.outputs.version_name }}" \
+              --notes "MuDoFiles v${{ steps.version.outputs.version_name }}，F-Droid 纯净构建（已剥离所有非自由依赖），由 modufiles 签名。"
+          fi
+
+      - name: Commit build count
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          echo "${{ steps.version.outputs.count }}" > app/build-count
+          git add app/build-count
+          if git diff --cached --quiet; then
+            echo "Build count already up to date."
+          else
+            git commit -m "[skip ci] MuDoFiles release build count: ${{ steps.version.outputs.count }}"
+            git push origin master
+          fi

@@ -72,6 +72,7 @@ import me.zhanghai.android.files.file.fileProviderUri
 import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.file.isImage
 import me.zhanghai.android.files.filejob.FileJobService
+import me.zhanghai.android.files.filejob.TransferProgressStore
 import me.zhanghai.android.files.filelist.FileSortOptions.By
 import me.zhanghai.android.files.filelist.FileSortOptions.Order
 import me.zhanghai.android.files.fileproperties.FilePropertiesDialogFragment
@@ -363,6 +364,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         viewModel.pickOptionsLiveData.observe(viewLifecycleOwner) { onPickOptionsChanged(it) }
         viewModel.selectedFilesLiveData.observe(viewLifecycleOwner) { onSelectedFilesChanged(it) }
         viewModel.pasteStateLiveData.observe(viewLifecycleOwner) { onPasteStateChanged(it) }
+        TransferProgressStore.liveData.observe(viewLifecycleOwner) {
+            onTransferProgressChanged(it)
+        }
         Settings.FILE_NAME_ELLIPSIZE.observe(viewLifecycleOwner) { onFileNameEllipsizeChanged(it) }
         viewModel.fileListLiveData.observe(viewLifecycleOwner) { onFileListChanged(it) }
         Settings.FILE_LIST_SHOW_HIDDEN_FILES.observe(viewLifecycleOwner) {
@@ -1022,6 +1026,33 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private fun selectAllFiles() {
         adapter.selectAllFiles()
+    }
+
+    private fun onTransferProgressChanged(jobs: List<TransferProgressStore.Job>) {
+        val layout = binding.transferProgressLayout
+        val bar = binding.transferProgressBar
+        if (jobs.isEmpty()) {
+            layout.fadeToVisibilityUnsafe(false)
+            return
+        }
+        val job = jobs[0]
+        binding.transferProgressText.text = if (jobs.size > 1) {
+            getString(
+                R.string.transfer_progress_text_multiple_format, job.title, jobs.size - 1
+            )
+        } else {
+            job.title
+        }
+        if (job.total > 0) {
+            bar.isIndeterminate = false
+            bar.max = 10000
+            bar.progress = (
+                (job.transferred.toDouble() / job.total) * 10000
+                ).toInt().coerceIn(0, 10000)
+        } else {
+            bar.isIndeterminate = true
+        }
+        layout.fadeToVisibilityUnsafe(true)
     }
 
     private fun onPasteStateChanged(pasteState: PasteState) {
