@@ -127,7 +127,7 @@ object Client {
         try {
             val url = "${authority.protocol.httpScheme}://${authority.host}:${authority.port}/"
             val requestBuilder = okhttp3.Request.Builder().url(url).method("OPTIONS", null)
-            val passwordAuthentication = authentication as? WebDavPasswordAuthentication
+            val passwordAuthentication = authentication as? PasswordAuthentication
             if (passwordAuthentication != null) {
                 val credentials = okhttp3.Credentials.basic(
                     authority.username, passwordAuthentication.password

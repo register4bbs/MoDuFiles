@@ -230,7 +230,7 @@ object Client {
             if (authority.mode == Mode.PASSIVE) {
                 client.enterLocalPassiveMode()
             }
-            val names = client.listNames(authority.relativePath.ifEmpty { "." })
+            val names = client.listNames(".")
             report.appendLine(
                 "目录访问：成功，${names?.size ?: 0} 项" +
                     "（${System.currentTimeMillis() - dirStarted} ms）"
