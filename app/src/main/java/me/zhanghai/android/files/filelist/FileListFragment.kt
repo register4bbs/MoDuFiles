@@ -68,6 +68,7 @@ import me.zhanghai.android.files.databinding.FileListFragmentIncludeBinding
 import me.zhanghai.android.files.databinding.FileListFragmentSpeedDialIncludeBinding
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.MimeType
+import me.zhanghai.android.files.file.asFileSize
 import me.zhanghai.android.files.file.asMimeTypeOrNull
 import me.zhanghai.android.files.file.extension
 import me.zhanghai.android.files.file.fileProviderUri
@@ -1045,12 +1046,38 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         } else {
             job.title
         }
+        val detailParts = mutableListOf<CharSequence>()
+        if (job.total > 0) {
+            detailParts += getString(
+                R.string.transfer_progress_size_format,
+                job.transferred.asFileSize().formatHumanReadable(requireContext()),
+                job.total.asFileSize().formatHumanReadable(requireContext())
+            )
+        }
+        if (job.speedBps > 0) {
+            detailParts += getString(
+                R.string.transfer_progress_speed_format,
+                job.speedBps.asFileSize().formatHumanReadable(requireContext())
+            )
+        }
+        job.etaSeconds?.let { etaSeconds ->
+            detailParts += when {
+                etaSeconds >= 3600 -> getString(
+                    R.string.transfer_progress_eta_hours_format, etaSeconds / 3600,
+                    (etaSeconds % 3600) / 60
+                )
+                etaSeconds >= 60 -> getString(
+                    R.string.transfer_progress_eta_minutes_format, etaSeconds / 60,
+                    etaSeconds % 60
+                )
+                else -> getString(R.string.transfer_progress_eta_seconds_format, etaSeconds)
+            }
+        }
+        binding.transferProgressDetailText.text = detailParts.joinToString(" · ")
         if (job.total > 0) {
             bar.isIndeterminate = false
             bar.max = 10000
-            bar.progress = (
-                (job.transferred.toDouble() / job.total) * 10000
-                ).toInt().coerceIn(0, 10000)
+            bar.progress = (job.progress * 10000).toInt().coerceIn(0, 10000)
         } else {
             bar.isIndeterminate = true
         }
@@ -1703,6 +1730,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val recyclerView: RecyclerView,
         val transferProgressLayout: MaterialCardView,
         val transferProgressText: TextView,
+        val transferProgressDetailText: TextView,
         val transferProgressBar: LinearProgressIndicator,
         val bottomBarLayout: ViewGroup,
         val bottomToolbar: Toolbar,
@@ -1730,7 +1758,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     contentBinding.progress, contentBinding.errorText, contentBinding.emptyView,
                     contentBinding.swipeRefreshLayout, contentBinding.recyclerView,
                     contentBinding.transferProgressLayout, contentBinding.transferProgressText,
-                    contentBinding.transferProgressBar,
+                    contentBinding.transferProgressDetailText, contentBinding.transferProgressBar,
                     bottomBarBinding.bottomBarLayout, bottomBarBinding.bottomToolbar,
                     bottomBarBinding.bottomCreateFileNameEdit, speedDialBinding.speedDialView
                 )

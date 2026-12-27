@@ -6,10 +6,12 @@
 package me.zhanghai.android.files.filelist
 
 import android.os.AsyncTask
+import androidx.lifecycle.Observer
 import java8.nio.file.DirectoryIteratorException
 import java8.nio.file.Path
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.loadFileItem
+import me.zhanghai.android.files.filejob.TransferProgressStore
 import me.zhanghai.android.files.provider.common.newDirectoryStream
 import me.zhanghai.android.files.util.CloseableLiveData
 import me.zhanghai.android.files.util.Failure
@@ -29,9 +31,29 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
     @Volatile
     private var isChangedWhileInactive = false
 
+    /**
+     * While transfer jobs are writing into this directory, intermediate directory changes are
+     * suppressed so that the list won't refresh and jump around during transfers; a single
+     * refresh happens after all jobs have finished (MoDuFiles transfer progress behavior).
+     */
+    private var isRefreshPending = false
+
+    private val transferProgressObserver =
+        Observer<List<TransferProgressStore.Job>> { jobs ->
+            if (jobs.isEmpty() && isRefreshPending) {
+                isRefreshPending = false
+                if (hasActiveObservers()) {
+                    loadValue()
+                } else {
+                    isChangedWhileInactive = true
+                }
+            }
+        }
+
     init {
         loadValue()
         observer = PathObserver(path) { onChangeObserved() }
+        TransferProgressStore.liveData.observeForever(transferProgressObserver)
     }
 
     fun loadValue() {
@@ -62,6 +84,13 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
     }
 
     private fun onChangeObserved() {
+        if (TransferProgressStore.hasRunningJobs) {
+            // Don't refresh the list during transfers; the pending refresh will happen once
+            // after all jobs finish.
+            isRefreshPending = true
+            return
+        }
+        isRefreshPending = false
         if (hasActiveObservers()) {
             loadValue()
         } else {
@@ -77,6 +106,7 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
     }
 
     override fun close() {
+        TransferProgressStore.liveData.removeObserver(transferProgressObserver)
         observer.close()
         future?.cancel(true)
     }

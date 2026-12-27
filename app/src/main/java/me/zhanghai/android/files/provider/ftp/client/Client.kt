@@ -20,6 +20,7 @@ import java8.nio.channels.SeekableByteChannel
 import me.zhanghai.android.files.provider.common.DelegateInputStream
 import me.zhanghai.android.files.provider.common.DelegateOutputStream
 import me.zhanghai.android.files.provider.common.LocalWatchService
+import me.zhanghai.android.files.util.AddressResolver
 import me.zhanghai.android.files.provider.common.NotifyEntryModifiedOutputStream
 import me.zhanghai.android.files.provider.common.NotifyEntryModifiedSeekableByteChannel
 import org.apache.commons.net.ftp.FTPClient
@@ -84,7 +85,7 @@ object Client {
             // This has to be set before connect().
             controlEncoding = authority.encoding
             listHiddenFiles = true
-            connect(authority.host, authority.port)
+            connect(AddressResolver.firstAddress(authority.host), authority.port)
             try {
                 if (!FTPReply.isPositiveCompletion(replyCode)) {
                     throwNegativeReplyCodeException()

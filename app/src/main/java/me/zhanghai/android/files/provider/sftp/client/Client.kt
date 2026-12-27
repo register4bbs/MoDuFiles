@@ -8,6 +8,7 @@ package me.zhanghai.android.files.provider.sftp.client
 import java8.nio.channels.SeekableByteChannel
 import me.zhanghai.android.files.provider.common.LocalWatchService
 import me.zhanghai.android.files.provider.common.NotifyEntryModifiedSeekableByteChannel
+import me.zhanghai.android.files.util.AddressResolver
 import me.zhanghai.android.files.util.closeSafe
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.sftp.FileAttributes
@@ -239,7 +240,8 @@ object Client {
                 ?: throw ClientException("No authentication found for $authority")
             val sshClient = SSHClient().apply { addHostKeyVerifier(PromiscuousVerifier()) }
             try {
-                sshClient.connect(authority.host, authority.port)
+                // Prefer IPv4 addresses so that an unreachable IPv6 route won't stall connections.
+                sshClient.connect(AddressResolver.firstAddress(authority.host), authority.port)
             } catch (e: IOException) {
                 sshClient.closeSafe()
                 throw ClientException(e)

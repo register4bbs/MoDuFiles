@@ -646,4 +646,9 @@
     <string name="about_maintainer_title">Fork 维护者</string>
     <string name="about_maintainer_name_title">汪斌 (register4bbs)</string>
     <string name="transfer_progress_text_multiple_format">%1$s（还有 %2$d 个）</string>
+    <string name="transfer_progress_size_format">%1$s / %2$s</string>
+    <string name="transfer_progress_speed_format">%1$s/s</string>
+    <string name="transfer_progress_eta_hours_format">剩余 %1$d 小时 %2$d 分</string>
+    <string name="transfer_progress_eta_minutes_format">剩余 %1$d 分 %2$d 秒</string>
+    <string name="transfer_progress_eta_seconds_format">剩余 %1$d 秒</string>
 </resources>

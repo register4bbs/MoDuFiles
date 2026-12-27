@@ -806,6 +806,11 @@
     <string name="about_maintainer_title">Fork maintainer</string>
     <string name="about_maintainer_name_title">Bin Wang (register4bbs)</string>
     <string name="transfer_progress_text_multiple_format">%1$s (+%2$d more)</string>
+    <string name="transfer_progress_size_format">%1$s / %2$s</string>
+    <string name="transfer_progress_speed_format">%1$s/s</string>
+    <string name="transfer_progress_eta_hours_format">%1$d h %2$d min left</string>
+    <string name="transfer_progress_eta_minutes_format">%1$d min %2$d s left</string>
+    <string name="transfer_progress_eta_seconds_format">%1$d s left</string>
 
     <string name="shortcut_downloads_title" translatable="false">@string/navigation_standard_directory_downloads</string>
     <string name="shortcut_ftp_server_title" translatable="false">@string/ftp_server_title</string>
