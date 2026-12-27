@@ -18,9 +18,11 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
+import java8.nio.file.AccessDeniedException
 import java8.nio.file.CopyOption
 import java8.nio.file.DirectoryIteratorException
 import java8.nio.file.FileAlreadyExistsException
+import java8.nio.file.NoSuchFileException
 import java8.nio.file.FileVisitResult
 import java8.nio.file.FileVisitor
 import java8.nio.file.Files
@@ -152,6 +154,64 @@ private fun FileJob.postNotification(
 private const val PROGRESS_INTERVAL_MILLIS = 200L
 
 private const val NOTIFICATION_INTERVAL_MILLIS = 500L
+
+/**
+ * Automatic reconnect/resume for transfers involving remote file systems (MoDoFiles, modeled
+ * after MoDuFTP's "掉线自动重连 + 断点续传").
+ */
+private const val AUTO_RETRY_MAX_ATTEMPTS = 3
+
+private const val AUTO_RETRY_BACKOFF_MILLIS = 2_000L
+
+private val AUTO_RETRY_SCHEMES =
+    setOf("ftp", "ftps", "sftp", "smb", "dav", "davs")
+
+/**
+ * Whether an automatic reconnect attempt makes sense: only for paths on remote file systems,
+ * and only for transient connection errors (not "no such file"/"access denied" etc.).
+ */
+private fun isAutoRetrySupported(vararg paths: Path): Boolean =
+    paths.any { path ->
+        try {
+            path.toUri().scheme?.lowercase() in AUTO_RETRY_SCHEMES
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+private fun isRetryableIOException(e: IOException): Boolean = when (e) {
+    is FileAlreadyExistsException,
+    is NoSuchFileException,
+    is AccessDeniedException,
+    is InvalidFileNameException,
+    is ReadOnlyFileSystemException,
+    is UserActionRequiredException -> false
+    else -> true
+}
+
+private fun FileJob.postReconnectingNotification(
+    transferInfo: TransferInfo,
+    currentSource: Path,
+    type: CopyMoveType,
+    attemptCount: Int
+) {
+    val title = getString(
+        type.getResourceId(
+            R.string.file_job_copy_notification_title_one_format,
+            R.string.file_job_extract_notification_title_one_format,
+            R.string.file_job_move_notification_title_one_format
+        ), getFileName(currentSource)
+    )
+    val text = getString(
+        R.string.file_job_reconnecting_notification_text_format, attemptCount
+    )
+    val progressTitle = "${title.trimEnd()} · $text"
+    TransferProgressStore.update(
+        id, progressTitle, transferInfo.transferredSize, transferInfo.size
+    )
+    postNotification(progressTitle, text, null, null, 0, 0, true, true)
+}
 
 internal fun FileJob.postCompletionNotification(elapsedSeconds: Long) {
     val notification = fileJobNotificationTemplate.createBuilder(service).apply {
@@ -480,6 +540,14 @@ private class TransferInfo(scanInfo: ScanInfo, val target: Path?) {
 
     fun addToTransferredSize(size: Long) {
         transferredSize += size
+    }
+
+    /**
+     * Resets the transferred byte count, used before an automatic retry attempt so that the
+     * resumed attempt (which reports the breakpoint offset again) is not double counted.
+     */
+    fun resetTransferredSize(size: Long) {
+        transferredSize = size
     }
 
     fun shouldPostNotification(): Boolean {
@@ -1287,8 +1355,10 @@ private fun FileJob.copyOrMove(
     var target = target
     var replaceExisting = false
     var retry: Boolean
+    var autoRetryAttemptCount = 0
     do {
         retry = false
+        val transferredBeforeAttempt = transferInfo.transferredSize
         val options = mutableListOf<CopyOption>().apply {
             this += LinkOption.NOFOLLOW_LINKS
             if (copyAttributes) {
@@ -1390,6 +1460,28 @@ private fun FileJob.copyOrMove(
             throw e
         } catch (e: IOException) {
             e.printStackTrace()
+            // MoDoFiles change (modeled after MoDuFTP): automatically reconnect and resume
+            // when a transfer is interrupted by a connection loss, instead of failing with a
+            // raw "Connection reset" error. The breakpoint is kept in the .mudopart file and
+            // the resumed attempt continues from there.
+            if (isAutoRetrySupported(source, target)
+                && autoRetryAttemptCount < AUTO_RETRY_MAX_ATTEMPTS
+                && isRetryableIOException(e)
+            ) {
+                ++autoRetryAttemptCount
+                transferInfo.resetTransferredSize(transferredBeforeAttempt)
+                postReconnectingNotification(
+                    transferInfo, source, type, autoRetryAttemptCount
+                )
+                try {
+                    Thread.sleep(AUTO_RETRY_BACKOFF_MILLIS * autoRetryAttemptCount)
+                } catch (e2: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw InterruptedIOException().apply { initCause(e2) }
+                }
+                retry = true
+                continue
+            }
             if (actionAllInfo.skipCopyMoveError) {
                 transferInfo.skipFile(source)
                 postCopyMoveNotification(transferInfo, source, type)

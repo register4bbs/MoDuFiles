@@ -44,6 +44,36 @@ internal object ForeignCopyMove {
         null
     }
 
+    /** Renames the finished part file into place, falling back to streaming it into the target. */
+    @Throws(IOException::class)
+    private fun movePartIntoPlace(partPath: Path, target: Path) {
+        try {
+            partPath.moveTo(target, LinkOption.NOFOLLOW_LINKS)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            // Fallback: stream the part file into the target.
+            var moved = false
+            try {
+                partPath.newInputStream().use { partInputStream ->
+                    target.newOutputStream(
+                        StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE
+                    ).use { targetOutputStream ->
+                        partInputStream.copyTo(targetOutputStream)
+                        moved = true
+                    }
+                }
+            } catch (e2: IOException) {
+                e.addSuppressed(e2)
+            }
+            try {
+                partPath.deleteIfExists()
+            } catch (ignored: IOException) {}
+            if (!moved) {
+                throw e
+            }
+        }
+    }
+
     @Throws(IOException::class)
     private fun skipFully(inputStream: InputStream, count: Long) {
         var remaining = count
@@ -90,104 +120,101 @@ internal object ForeignCopyMove {
                 if (copyOptions.replaceExisting) {
                     target.deleteIfExists()
                 }
-                // MuDoFiles: resume support for foreign transfers (e.g. FTP/SFTP downloads). A
-                // partial transfer is kept in a "<target>.mudopart" file; if it is present and
-                // shorter than the source, the transfer continues from there instead of starting
-                // over (modeled after MoDuFTP's resume handling).
+                // MuDoFiles: resumable transfer support (modeled after MoDuFTP's resume
+                // handling). When possible, the transfer always goes into a
+                // "<target>.mudopart" file that is renamed into place when finished, so that a
+                // failed/cancelled attempt - including a mid-transfer connection loss with
+                // automatic retry - can continue from the breakpoint.
                 val sourceSize = sourceAttributes.size()
                 val partPath = getResumePartPath(target)
                 var resumeOffset = 0L
                 var usingPart: Path? = null
+                var partAlreadyComplete = false
                 if (partPath != null && sourceSize > 0) {
                     try {
-                        val partSize = partPath.size(LinkOption.NOFOLLOW_LINKS)
-                        if (partSize > 0 && partSize < sourceSize) {
-                            resumeOffset = partSize
-                            usingPart = partPath
+                        if (partPath.exists(LinkOption.NOFOLLOW_LINKS)) {
+                            val partSize = partPath.size(LinkOption.NOFOLLOW_LINKS)
+                            when {
+                                partSize == sourceSize -> {
+                                    // Fully transferred but not yet renamed into place.
+                                    movePartIntoPlace(partPath, target)
+                                    partAlreadyComplete = true
+                                }
+                                partSize > 0 -> {
+                                    resumeOffset = partSize
+                                    usingPart = partPath
+                                }
+                                else -> {
+                                    // Empty part file; it cannot be resumed.
+                                    partPath.deleteIfExists()
+                                    usingPart = partPath
+                                }
+                            }
                         } else {
-                            // Stale or complete part file; it cannot be resumed.
-                            partPath.deleteIfExists()
+                            usingPart = partPath
                         }
                     } catch (e: IOException) {
                         e.printStackTrace()
+                        usingPart = null
+                        resumeOffset = 0L
                     } catch (e: UnsupportedOperationException) {
                         e.printStackTrace()
+                        usingPart = null
+                        resumeOffset = 0L
                     }
                 }
-                val openOptions = if (copyOptions.noFollowLinks) {
-                    arrayOf(LinkOption.NOFOLLOW_LINKS)
-                } else {
-                    emptyArray()
-                }
-                val activePartPath = usingPart
-                source.newInputStream(*openOptions).use { inputStream ->
-                    if (activePartPath != null) {
-                        // Position the source stream at the offset the part file ends at, and
-                        // count the already transferred bytes into the progress.
-                        skipFully(inputStream, resumeOffset)
-                        copyOptions.progressListener?.invoke(resumeOffset)
-                    }
-                    val outputStream = if (activePartPath != null) {
-                        activePartPath.newOutputStream(
-                            StandardOpenOption.CREATE, StandardOpenOption.WRITE,
-                            StandardOpenOption.APPEND
-                        )
+                if (!partAlreadyComplete) {
+                    val openOptions = if (copyOptions.noFollowLinks) {
+                        arrayOf(LinkOption.NOFOLLOW_LINKS)
                     } else {
-                        target.newOutputStream(
-                            StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE
-                        )
+                        emptyArray()
                     }
-                    var successful = false
-                    try {
-                        inputStream.copyTo(
-                            outputStream, copyOptions.progressIntervalMillis,
-                            copyOptions.progressListener
-                        )
-                        successful = true
-                    } finally {
+                    val activePartPath = usingPart
+                    source.newInputStream(*openOptions).use { inputStream ->
+                        if (activePartPath != null) {
+                            // Position the source stream at the offset the part file ends at,
+                            // and count the already transferred bytes into the progress.
+                            skipFully(inputStream, resumeOffset)
+                            copyOptions.progressListener?.invoke(resumeOffset)
+                        }
+                        val outputStream = if (activePartPath != null) {
+                            activePartPath.newOutputStream(
+                                StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                                StandardOpenOption.APPEND
+                            )
+                        } else {
+                            target.newOutputStream(
+                                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE
+                            )
+                        }
+                        var successful = false
                         try {
-                            outputStream.close()
+                            inputStream.copyTo(
+                                outputStream, copyOptions.progressIntervalMillis,
+                                copyOptions.progressListener
+                            )
+                            successful = true
                         } finally {
-                            if (!successful) {
-                                if (activePartPath == null) {
-                                    try {
-                                        target.deleteIfExists()
-                                    } catch (e: IOException) {
-                                        e.printStackTrace()
-                                    } catch (e: UnsupportedOperationException) {
-                                        e.printStackTrace()
-                                    }
-                                } else {
-                                    // Keep the part file so that a future attempt can resume
-                                    // from here. The target itself hasn't been touched.
-                                }
-                            } else if (activePartPath != null) {
-                                // Move the finished part file into place.
-                                try {
-                                    activePartPath.moveTo(target, LinkOption.NOFOLLOW_LINKS)
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                    // Fallback: stream the part file into the target.
-                                    var moved = false
-                                    try {
-                                        activePartPath.newInputStream().use { partInputStream ->
-                                            target.newOutputStream(
-                                                StandardOpenOption.CREATE_NEW,
-                                                StandardOpenOption.WRITE
-                                            ).use { targetOutputStream ->
-                                                partInputStream.copyTo(targetOutputStream)
-                                                moved = true
-                                            }
+                            try {
+                                outputStream.close()
+                            } finally {
+                                if (!successful) {
+                                    if (activePartPath == null) {
+                                        try {
+                                            target.deleteIfExists()
+                                        } catch (e: IOException) {
+                                            e.printStackTrace()
+                                        } catch (e: UnsupportedOperationException) {
+                                            e.printStackTrace()
                                         }
-                                    } catch (e2: IOException) {
-                                        e.addSuppressed(e2)
+                                    } else {
+                                        // Keep the part file so that a future attempt can
+                                        // resume from here. The target itself hasn't been
+                                        // touched.
                                     }
-                                    try {
-                                        activePartPath.deleteIfExists()
-                                    } catch (ignored: IOException) {}
-                                    if (!moved) {
-                                        throw e
-                                    }
+                                } else if (activePartPath != null) {
+                                    // Move the finished part file into place.
+                                    movePartIntoPlace(activePartPath, target)
                                 }
                             }
                         }
