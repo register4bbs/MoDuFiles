@@ -2395,7 +2395,7 @@ class WriteFileJob(
 @Throws(IOException::class)
 private fun FileJob.write(file: Path, content: ByteArray): Boolean {
     val scanInfo = ScanInfo().apply {
-        incrementFileCount()
+        incrementFileCount(false)
         addToSize(content.size.toLong())
     }
     var retry: Boolean
