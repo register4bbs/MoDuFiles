@@ -18,6 +18,8 @@ import java8.nio.file.attribute.BasicFileAttributes
 import java8.nio.file.attribute.FileTime
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
+import java.io.OutputStream
 
 internal object ForeignCopyMove {
 
@@ -69,7 +71,7 @@ internal object ForeignCopyMove {
                 try {
                     partPath.deleteIfExists()
                 } catch (ignored: IOException) {}
-            } else if (!e.isCausedByInterruptedIo()) {
+            } else if (!isInterrupted(e)) {
                 // MoDuFiles: keep the finished part file when the move failed for another reason
                 // (for example a server without rename support, or a connection lost at the last
                 // moment). A retry can then move it into place instead of transferring the whole
@@ -211,13 +213,14 @@ internal object ForeignCopyMove {
                                 StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE
                             )
                         }
-                        if (activePartPath != null && usingPart) {
+                        if (activePartPath != null) {
                             // Position the source stream at the offset the part file ends at,
                             // and count the already transferred bytes into the progress.
                             skipFully(inputStream, resumeOffset)
                             copyOptions.progressListener?.invoke(resumeOffset)
-                        } else if (usingPart) {
-                            // The resume was abandoned above; start over from the beginning.
+                        } else {
+                            // Either no part file was usable from the start or the fallback above
+                            // abandoned the resume: start over from the beginning.
                             resumeOffset = 0L
                         }
                         var successful = false
@@ -343,4 +346,9 @@ internal object ForeignCopyMove {
             throw e
         }
     }
+
+    /** MoDuFiles: whether a failure came from a cancellation. */
+    private fun isInterrupted(e: Throwable): Boolean =
+        e is InterruptedIOException || e is java.nio.channels.ClosedByInterruptException ||
+            e.cause is InterruptedIOException || e.cause is java.nio.channels.ClosedByInterruptException
 }
