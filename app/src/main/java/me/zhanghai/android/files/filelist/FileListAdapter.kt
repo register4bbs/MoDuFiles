@@ -55,7 +55,7 @@ class FileListAdapter(
         set(value) {
             if (field != value) {
                 field = value
-                notifyItemRangeChanged(0, itemCount, PAYLOAD_CHECKED_CHANGED)
+                notifyItemRangeChanged(0, itemCount, PAYLOAD_STATE_CHANGED)
             }
         }
 
