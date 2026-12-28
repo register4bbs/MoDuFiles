@@ -13,6 +13,9 @@ buildscript {
     }
     repositories {
         google()
+        // Maven Central answers 429 Too Many Requests now and then when several CI jobs start
+        // at once; the Google-hosted mirror is tried first so a build does not depend on it.
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
     }
     dependencies {
@@ -27,6 +30,9 @@ buildscript {
 allprojects {
     repositories {
         google()
+        // Maven Central answers 429 Too Many Requests now and then when several CI jobs start
+        // at once; the Google-hosted mirror is tried first so a build does not depend on it.
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
     }
 }
