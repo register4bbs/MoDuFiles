@@ -100,7 +100,7 @@ class BreadcrumbLiveData(
         val uri = path.toUri()
         val scheme = uri.scheme?.lowercase()
         val host = uri.host
-        if (scheme !in REMOTE_SCHEMES || host.isNullOrEmpty()) {
+        if (scheme == null || scheme !in REMOTE_SCHEMES || host.isNullOrEmpty()) {
             null
         } else {
             val userInfo = uri.userInfo
