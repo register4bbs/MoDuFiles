@@ -40,6 +40,15 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
 
     private var isRefreshDeferred = false
 
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private val deferredRefreshRunnable = Runnable {
+        if (isRefreshDeferred) {
+            isRefreshDeferred = false
+            reloadNow()
+        }
+    }
+
     private var lastLoadTimeMillis = 0L
 
     private val transferProgressObserver =
