@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.provider.common
 
+import android.net.Uri
 import android.os.Parcelable
 import java8.nio.file.attribute.FileTime
 import kotlinx.parcelize.Parcelize
@@ -31,5 +32,5 @@ class ParentDirectoryFileAttributes : AbstractBasicFileAttributes() {
         get() = 0L
 
     override val fileKey: Parcelable
-        get() = ""
+        get() = Uri.parse("modufiles:parent")
 }
