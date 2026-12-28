@@ -227,8 +227,31 @@ class NavigationListAdapter(
         when (ViewType.entries[getItemViewType(position)]) {
             ViewType.ITEM -> {
                 val item = getItem(position)!!
-                val binding = (holder as ItemHolder).binding
+                val itemHolder = holder as ItemHolder
+                val binding = itemHolder.binding
                 binding.itemLayout.isChecked = item.isChecked(listener)
+                // MoDuFiles: mark the drawer entry that is the directory currently on screen with
+                // pure black/white, bold and a slightly larger title.
+                val isCurrentDirectory =
+                    item is OpenedDirectoryItem && item.directory == listener.currentPath
+                if (isCurrentDirectory) {
+                    val nightModeMask = binding.titleText.resources.configuration.uiMode and
+                            android.content.res.Configuration.UI_MODE_NIGHT_MASK
+                    val isNight =
+                        nightModeMask == android.content.res.Configuration.UI_MODE_NIGHT_YES
+                    binding.titleText.setTextColor(if (isNight) -0x1 else -0x1000000)
+                    binding.titleText.setTypeface(null, android.graphics.Typeface.BOLD)
+                    binding.titleText.setTextSize(
+                        android.util.TypedValue.COMPLEX_UNIT_PX,
+                        itemHolder.defaultTitleTextSizePx * 1.12f
+                    )
+                } else {
+                    binding.titleText.setTextColor(itemHolder.defaultTitleTextColor)
+                    binding.titleText.setTypeface(null, android.graphics.Typeface.NORMAL)
+                    binding.titleText.setTextSize(
+                        android.util.TypedValue.COMPLEX_UNIT_PX, itemHolder.defaultTitleTextSizePx
+                    )
+                }
                 if (payloads.isNotEmpty()) {
                     return
                 }
@@ -297,7 +320,11 @@ class NavigationListAdapter(
 
     private class ItemHolder(val binding: NavigationItemBinding) : RecyclerView.ViewHolder(
         binding.root
-    )
+    ) {
+        // Read lazily so the defaults are captured after onCreateViewHolder has styled the view.
+        val defaultTitleTextColor: ColorStateList? by lazy { binding.titleText.textColors }
+        val defaultTitleTextSizePx: Float by lazy { binding.titleText.textSize }
+    }
 
     private class DividerHolder(
         val binding: NavigationDividerItemBinding

@@ -351,8 +351,8 @@ private val bookmarkDirectoryItems: List<NavigationItem>
     @Size(min = 0)
     get() = Settings.BOOKMARK_DIRECTORIES.valueCompat.map { BookmarkDirectoryItem(it) }
 
-private class OpenedDirectoryItem(
-    private val directory: Path
+internal class OpenedDirectoryItem(
+    val directory: Path
 ) : PathItem(directory) {
     override val id: Long
         get() = directory.hashCode().toLong()

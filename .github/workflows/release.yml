@@ -43,7 +43,9 @@ jobs:
       - name: Determine release version
         id: version
         run: |
-          BUILD_COUNT=$(($(cat app/build-count) + 1))
+          # MoDuFiles: z in 1.0.z is the stored counter itself, so the first formal release
+          # published after the reset is v1.0.0 and every later build adds one.
+          BUILD_COUNT=$(cat app/build-count)
           echo "count=$BUILD_COUNT" >> "$GITHUB_OUTPUT"
           echo "version_name=1.0.$BUILD_COUNT" >> "$GITHUB_OUTPUT"
           echo "version_code=$BUILD_COUNT" >> "$GITHUB_OUTPUT"

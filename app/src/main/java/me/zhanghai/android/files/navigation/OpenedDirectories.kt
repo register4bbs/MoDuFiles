@@ -10,11 +10,11 @@ import androidx.lifecycle.MutableLiveData
 import java8.nio.file.Path
 
 /**
- * The locally opened directory shown in the navigation drawer (MoDuFiles).
+ * The locally opened directories shown in the navigation drawer (MoDuFiles).
  *
- * Kept in memory only, so it survives the app going to the background but starts empty again
- * after a process restart. Only the directory currently open is listed: switching back and forth
- * between folders used to pile up entries that nobody asked for.
+ * At most [LIMIT] entries, most recent first, and kept in memory only: the list survives the app
+ * going to the background but starts empty again after a process restart. The entry that matches
+ * the directory currently on screen is drawn highlighted by NavigationListAdapter.
  */
 object OpenedDirectories {
 
@@ -22,18 +22,21 @@ object OpenedDirectories {
 
     val liveData: LiveData<List<Path>> = mutableLiveData
 
+    private const val LIMIT = 5
+
     /**
-     * Publishes [path] as the only opened directory (MoDuFiles): browsing back and forth shouldn't
-     * pile up entries in the drawer, so the list always holds just the directory currently open.
+     * Moves [path] to the front of the opened-directory list, keeping at most [LIMIT] entries
+     * (MoDuFiles).
      */
     @JvmStatic
     fun add(path: Path) {
         synchronized(this) {
-            val current = mutableLiveData.value.orEmpty()
-            if (current.size == 1 && current[0] == path) {
-                return
+            val directories = mutableLiveData.value.orEmpty().filter { it != path }.toMutableList()
+            directories.add(0, path)
+            while (directories.size > LIMIT) {
+                directories.removeAt(directories.size - 1)
             }
-            mutableLiveData.postValue(listOf(path))
+            mutableLiveData.postValue(directories)
         }
     }
 
