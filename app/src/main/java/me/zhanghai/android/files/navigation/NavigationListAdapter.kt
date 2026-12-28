@@ -232,8 +232,7 @@ class NavigationListAdapter(
                 binding.itemLayout.isChecked = item.isChecked(listener)
                 // MoDuFiles: mark the drawer entry that is the directory currently on screen with
                 // pure black/white, bold and a slightly larger title.
-                val isCurrentDirectory =
-                    item is OpenedDirectoryItem && item.directory == listener.currentPath
+                val isCurrentDirectory = item.isSameDirectory(listener.currentPath)
                 if (isCurrentDirectory) {
                     val nightModeMask = binding.titleText.resources.configuration.uiMode and
                             android.content.res.Configuration.UI_MODE_NIGHT_MASK

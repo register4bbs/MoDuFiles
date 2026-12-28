@@ -30,6 +30,12 @@ abstract class NavigationItem {
      * Whether the item is currently connected (e.g. a remote server with a live connection).
      * A green dot is shown in the navigation list when this returns true.
      */
+    /**
+     * Whether this drawer entry points at exactly [path] (MoDuFiles). Only opened-directory
+     * entries answer true so that the current directory can be highlighted in the list.
+     */
+    open fun isSameDirectory(path: Path): Boolean = false
+
     open fun isConnected(): Boolean = false
 
     /** The overflow (three dots) menu actions for this item; empty means no overflow menu. */

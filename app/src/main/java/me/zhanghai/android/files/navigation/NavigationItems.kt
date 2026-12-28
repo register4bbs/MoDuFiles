@@ -351,8 +351,8 @@ private val bookmarkDirectoryItems: List<NavigationItem>
     @Size(min = 0)
     get() = Settings.BOOKMARK_DIRECTORIES.valueCompat.map { BookmarkDirectoryItem(it) }
 
-internal class OpenedDirectoryItem(
-    val directory: Path
+private class OpenedDirectoryItem(
+    private val directory: Path
 ) : PathItem(directory) {
     override val id: Long
         get() = directory.hashCode().toLong()
@@ -364,6 +364,8 @@ internal class OpenedDirectoryItem(
         directory.fileName?.toString() ?: directory.toString()
 
     override fun getSubtitle(context: Context): String? = directory.toString()
+
+    override fun isSameDirectory(path: Path): Boolean = directory == path
 
     override val overflowActions: List<NavigationItem.OverflowAction>
         get() = listOf(NavigationItem.OverflowAction.CLOSE)
