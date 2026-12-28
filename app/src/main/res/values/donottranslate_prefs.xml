@@ -14,6 +14,8 @@
     <string name="pref_key_file_list_persistent_drawer_open">key_file_list_persistent_drawer_open</string>
     <bool name="pref_default_value_file_list_persistent_drawer_open">true</bool>
     <string name="pref_key_file_list_show_hidden_files">key_file_list_show_hidden_files</string>
+    <string name="pref_key_first_run_guided">key_first_run_guided</string>
+    <bool name="pref_default_value_first_run_guided">false</bool>
     <string name="pref_key_file_list_density">key_file_list_density</string>
     <string name="pref_default_value_file_list_density">1</string>
     <bool name="pref_default_value_file_list_show_hidden_files">false</bool>

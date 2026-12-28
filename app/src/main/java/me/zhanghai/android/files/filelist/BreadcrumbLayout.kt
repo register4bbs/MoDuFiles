@@ -45,6 +45,8 @@ class BreadcrumbLayout : HorizontalScrollView {
     private lateinit var listener: Listener
     private lateinit var data: BreadcrumbData
 
+    private var baseTextSize = 0f
+
     private var isLayoutDirty = true
     private var isScrollToSelectedItemPending = false
     private var isFirstScroll = true
@@ -166,6 +168,9 @@ class BreadcrumbLayout : HorizontalScrollView {
                 true
             }
             binding.text.setTextColor(itemColor)
+            if (baseTextSize == 0f) {
+                baseTextSize = binding.text.textSize
+            }
             binding.arrowImage.imageTintList = itemColor
             binding.root.tag = binding to menu
             itemsLayout.addView(binding.root, 0)
@@ -179,7 +184,28 @@ class BreadcrumbLayout : HorizontalScrollView {
             val (binding, menu) = tag
             binding.text.text = data.nameProducers[index](binding.text.context)
             binding.arrowImage.isVisible = index != data.paths.size - 1
-            binding.root.isActivated = index == data.selectedIndex
+            val isSelected = index == data.selectedIndex
+            binding.root.isActivated = isSelected
+            // MoDuFiles: the current directory stands out with pure black/white text, bold and a
+            // little larger, so it is obvious where you are.
+            if (isSelected) {
+                val nightModeMask = context.resources.configuration.uiMode and
+                        android.content.res.Configuration.UI_MODE_NIGHT_MASK
+                val isNight = nightModeMask == android.content.res.Configuration.UI_MODE_NIGHT_YES
+                binding.text.setTextColor(if (isNight) 0xFFFFFFFF.toInt() else 0xFF000000.toInt())
+                binding.text.setTypeface(null, android.graphics.Typeface.BOLD)
+                if (baseTextSize == 0f) {
+                    baseTextSize = binding.text.textSize
+                }
+                binding.text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                    baseTextSize * 1.15f)
+            } else {
+                binding.text.setTextColor(itemColor)
+                binding.text.setTypeface(null, android.graphics.Typeface.NORMAL)
+                if (baseTextSize > 0f) {
+                    binding.text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, baseTextSize)
+                }
+            }
             val path = data.paths[index]
             binding.root.setOnClickListener {
                 if (data.selectedIndex == index) {

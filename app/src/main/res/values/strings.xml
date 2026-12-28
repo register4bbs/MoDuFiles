@@ -858,6 +858,13 @@
     <string name="app_manager_backup_failed_format">Backup failed: %1$s</string>
     <string name="app_manager_no_open_intent">Cannot open (no launcher activity)</string>
     <string name="app_manager_list_empty">No applications to show</string>
+    <string name="permission_guide_title">Before you start</string>
+    <string name="permission_guide_message">MoDuFiles needs two permissions that Android does not grant automatically:\n\n• All files access — to browse and edit every folder on the device.\n• Query all packages — to list installed apps in App manager. It is granted at install, but some devices (ColorOS, MIUI…) still hide the app list until you allow it manually.\n\nYou can open the matching screens below, or skip and grant them later.</string>
+    <string name="permission_guide_all_files">All files access</string>
+    <string name="permission_guide_app_list">App list permission</string>
+    <string name="permission_guide_skip">Not now</string>
+    <string name="permission_guide_all_files_granted">All files access is already granted</string>
+    <string name="permission_guide_app_list_hint">If the app list looks incomplete, allow "get app list" / "access app list" for MoDuFiles in the system settings.</string>
     <string name="storage_transfer_title">Storage transfer</string>
     <string name="storage_transfer_import_title">Import servers (JSON)</string>
     <string name="storage_transfer_export_title">Export servers (JSON)</string>

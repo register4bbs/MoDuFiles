@@ -49,6 +49,11 @@ object Settings {
             R.bool.pref_default_value_file_list_persistent_drawer_open
         )
 
+    /** Whether the MoDuFiles first-run permission guide has been shown. */
+    val FIRST_RUN_GUIDED: SettingLiveData<Boolean> = BooleanSettingLiveData(
+        R.string.pref_key_first_run_guided, R.bool.pref_default_value_first_run_guided
+    )
+
     val FILE_LIST_SHOW_HIDDEN_FILES: SettingLiveData<Boolean> =
         BooleanSettingLiveData(
             R.string.pref_key_file_list_show_hidden_files,

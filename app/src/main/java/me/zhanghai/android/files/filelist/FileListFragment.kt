@@ -151,7 +151,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     CreateDirectoryDialogFragment.Listener, NavigateToPathDialogFragment.Listener,
     NavigationFragment.Listener, ShowRequestAllFilesAccessRationaleDialogFragment.Listener,
     ShowRequestStoragePermissionRationaleDialogFragment.Listener,
-    ShowRequestStoragePermissionInSettingsRationaleDialogFragment.Listener {
+    ShowRequestStoragePermissionInSettingsRationaleDialogFragment.Listener,
+    PermissionGuideDialogFragment.Listener {
     private val requestAllFilesAccessLauncher = registerForActivityResult(
         RequestAllFilesAccessContract(), this::onRequestAllFilesAccessResult
     )
@@ -584,7 +585,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private fun onCurrentPathChanged(path: Path) {
         updateOverlayToolbar()
         updateBottomToolbar()
-        if (path.isLinuxPath) {
+        if (path.isLinuxPath && Storages.findStorageWithRootPath(path) == null) {
             // Record locally opened directories so that they show up in the navigation drawer
             // (with a close action), most recent first. Kept in memory only (MoDuFiles change):
             // the list survives backgrounding but starts empty after a process restart.
@@ -1630,6 +1631,14 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun ensureStorageAccess() {
+        if (!Settings.FIRST_RUN_GUIDED.valueCompat) {
+            // MoDuFiles: guide the user to all-files access and the app-list permission the very
+            // first time the app is opened, before the ordinary storage-access prompt.
+            if (childFragmentManager.findFragmentByTag(PERMISSION_GUIDE_TAG) == null) {
+                PermissionGuideDialogFragment.show(this, PERMISSION_GUIDE_TAG)
+            }
+            return
+        }
         if (viewModel.isStorageAccessRequested) {
             return
         }
@@ -1650,6 +1659,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             }
             viewModel.isStorageAccessRequested = true
         }
+    }
+
+    override fun requestAllFilesAccessInSettings() {
+        // MoDuFiles: called from the first-run permission guide.
+        requestAllFilesAccess()
     }
 
     override fun onShowRequestAllFilesAccessRationaleResult(shouldRequest: Boolean) {
@@ -1725,6 +1739,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
 
     companion object {
+        private const val PERMISSION_GUIDE_TAG = "permissionGuide"
+
         private const val ACTION_VIEW_DOWNLOADS =
             "me.zhanghai.android.files.intent.action.VIEW_DOWNLOADS"
 

@@ -698,6 +698,13 @@
     <string name="app_manager_backup_failed_format">备份失败：%1$s</string>
     <string name="app_manager_no_open_intent">无法打开（该应用没有启动界面）</string>
     <string name="app_manager_list_empty">没有可显示的应用</string>
+    <string name="permission_guide_title">开始之前</string>
+    <string name="permission_guide_message">MoDuFiles 需要两项安卓不会自动授予的权限：\n\n• 所有文件访问权限 —— 用于浏览和编辑设备上的全部文件夹。\n• 读取应用列表权限 —— 应用管理里列出已安装应用。它在安装时授予，但部分机型（ColorOS、MIUI 等）仍会隐藏应用列表，需要你手动允许。\n\n你可以点下面的按钮分别开启，也可以先跳过、以后再说。</string>
+    <string name="permission_guide_all_files">所有文件访问</string>
+    <string name="permission_guide_app_list">读取应用列表</string>
+    <string name="permission_guide_skip">以后再说</string>
+    <string name="permission_guide_all_files_granted">已授予所有文件访问权限</string>
+    <string name="permission_guide_app_list_hint">如果应用列表不完整，请在系统设置里为本应用允许“获取应用列表/读取已安装应用”权限。</string>
     <string name="storage_transfer_title">存储空间导入导出</string>
     <string name="storage_transfer_import_title">导入服务器（JSON）</string>
     <string name="storage_transfer_export_title">导出服务器（JSON）</string>
