@@ -55,7 +55,9 @@ class FileListAdapter(
         set(value) {
             if (field != value) {
                 field = value
-                notifyItemRangeChanged(0, itemCount, PAYLOAD_STATE_CHANGED)
+                // Holders cache their metrics, so recreate them. Rebinding in place would need
+                // layout changes from within bind, which loops.
+                notifyDataSetChanged()
             }
         }
 
@@ -199,6 +201,9 @@ class FileListAdapter(
             FileViewType.GRID -> ViewHolder(FileItemGridBinding.inflate(inflater, parent, false))
         }
         return holder.apply {
+            // MoDuFiles: metrics are applied here only. Doing it in onBindViewHolder would
+            // request layout during binding and made the list refresh itself over and over.
+            applyDensity(holder, viewType)
             itemLayout.apply {
                 val context = context
                 val isMaterial3Theme = context.isMaterial3Theme
@@ -232,7 +237,6 @@ class FileListAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int, payloads: List<Any>) {
         val file = getItem(position)
-        applyDensity(holder)
         val isDirectory = file.attributes.isDirectory
         val isEnabled = isFileSelectable(file) || isDirectory
         holder.itemLayout.isEnabled = isEnabled
@@ -426,10 +430,10 @@ class FileListAdapter(
         get() = Settings.FILE_LIST_ANIMATION.valueCompat
 
     /**
-     * Applies the row height, icon size and text sizes of the current [density] preset. Called on
-     * every bind so that changing the setting takes effect immediately (MoDuFiles).
+     * Applies the row height, icon size and text sizes of the current [density] preset when a
+     * holder is created (MoDuFiles).
      */
-    private fun applyDensity(holder: ViewHolder) {
+    private fun applyDensity(holder: ViewHolder, viewType: FileViewType) {
         val context = holder.itemView.context
         val preset = density
         val densityMultiplier = context.resources.displayMetrics.density
@@ -437,28 +441,21 @@ class FileListAdapter(
         fun sp(value: Float): Float = value * context.resources.displayMetrics.scaledDensity
         if (viewType == FileViewType.LIST) {
             holder.itemLayout.layoutParams?.let {
-                val height = dp(preset.rowHeightDp)
-                if (it.height != height) {
-                    it.height = height
-                    holder.itemLayout.requestLayout()
-                }
+                it.height = dp(preset.rowHeightDp)
+                holder.itemLayout.layoutParams = it
             }
             holder.iconLayout.layoutParams?.let {
                 val size = dp(preset.iconTouchTargetDp)
-                if (it.width != size || it.height != size) {
-                    it.width = size
-                    it.height = size
-                    holder.iconLayout.requestLayout()
-                }
+                it.width = size
+                it.height = size
+                holder.iconLayout.layoutParams = it
             }
         }
         holder.iconImage.layoutParams?.let {
             val size = dp(preset.iconSizeDp)
-            if (it.width != size || it.height != size) {
-                it.width = size
-                it.height = size
-                holder.iconImage.requestLayout()
-            }
+            it.width = size
+            it.height = size
+            holder.iconImage.layoutParams = it
         }
         holder.nameText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
             sp(preset.nameTextSizeSp))

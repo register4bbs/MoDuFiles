@@ -24,8 +24,15 @@ import me.zhanghai.android.files.util.valueCompat
  * Returns an empty string for the file-system root.
  */
 fun normalizeServerRelativePath(raw: String?): String {
-    val segments = raw.orEmpty().trim().split('/').filter { it.isNotEmpty() && it != "." }
-    return segments.joinToString("/")
+    val stack = mutableListOf<String>()
+    for (token in raw.orEmpty().trim().replace('\', '/').split('/')) {
+        when {
+            token.isEmpty() || token == "." -> Unit
+            token == ".." -> if (stack.isNotEmpty()) stack.removeAt(stack.size - 1)
+            else -> stack += token
+        }
+    }
+    return stack.joinToString("/")
 }
 
 /** The normalized start directory of a server storage, in "/a/b" form ("" when at the root). */

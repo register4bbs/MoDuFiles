@@ -289,7 +289,7 @@ class StorageTransferActivity : AppActivity() {
                 null
             }
             val id = o.optLong("id", Random.nextLong())
-            val relativePath = o.optString("relativePath")
+            val relativePath = normalizeServerRelativePath(o.optString("relativePath"))
             when (val type = o.optString("type")) {
                 "ftp" -> result += FtpServer(
                     id, customName,
