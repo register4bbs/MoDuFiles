@@ -351,7 +351,14 @@ class StorageListSettingLiveData(
     private fun parseOrNull(value: String?): List<Storage>? = try {
         value?.let { stored ->
             // Tolerate the encrypted format written by v1.0.5-1.0.12.
-            Cryptor.decryptOrPlain(stored).asBase64().toParcelValue()
+            val decrypted = Cryptor.decryptOrPlain(stored)
+            if (Cryptor.isUnreadable(decrypted)) {
+                // Encrypted with the old key alias and unreadable: fall through to the mirrored
+                // copy instead of failing the parse with garbage data.
+                null
+            } else {
+                decrypted.asBase64().toParcelValue()
+            }
         }
     } catch (e: Exception) {
         e.printStackTrace()

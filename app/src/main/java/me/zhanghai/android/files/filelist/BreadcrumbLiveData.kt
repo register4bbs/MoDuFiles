@@ -11,6 +11,7 @@ import androidx.lifecycle.MediatorLiveData
 import java8.nio.file.Path
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
 import me.zhanghai.android.files.storage.ServerConnections
+import me.zhanghai.android.files.storage.Storages
 import me.zhanghai.android.files.util.valueCompat
 
 class BreadcrumbLiveData(
@@ -36,9 +37,28 @@ class BreadcrumbLiveData(
                 paths.add(navigationRoot.path)
                 nameProducers.clear()
                 nameProducers.add { navigationRoot.getName(it) }
+            } else if (
+                // MoDuFiles change: any configured storage root (FTP/SFTP/SMB/WebDAV server or
+                // document tree) starts a breadcrumb, so leading file-system roots such as the
+                // bare "/" of an SFTP file system are dropped and the first segment shows the
+                // storage/server name instead.
+                Storages.findStorageWithRootPath(path)?.let { storage ->
+                    if (selectedIndex >= itemCount) {
+                        selectedIndex -= itemCount
+                        paths.clear()
+                        paths.add(path)
+                        nameProducers.clear()
+                        nameProducers.add { storage.getName(it) }
+                        true
+                    } else {
+                        false
+                    }
+                } == true
+            ) {
+                // Handled above.
             } else if (nameProducers.isEmpty()) {
-                // MoDuFiles change: label the first breadcrumb segment with the server name
-                // (custom name or host) for remote paths, instead of a bare "/".
+                // MoDuFiles change: label the first segment with the server name for remote
+                // paths even when that server is not currently shown in the drawer.
                 paths.add(path)
                 val server = ServerConnections.findServerContaining(path)
                 if (server != null) {

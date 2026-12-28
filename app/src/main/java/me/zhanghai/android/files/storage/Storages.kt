@@ -10,6 +10,13 @@ import me.zhanghai.android.files.util.removeFirst
 import me.zhanghai.android.files.util.valueCompat
 
 object Storages {
+    /**
+     * Returns the storage whose root path is exactly [path], used by the MoDuFiles breadcrumb bar
+     * to start the trail at a storage/server root.
+     */
+    fun findStorageWithRootPath(path: java8.nio.file.Path): Storage? =
+        Settings.STORAGES.valueCompat.find { it.path != null && it.path == path }
+
     fun addOrReplace(storage: Storage) {
         val storages = Settings.STORAGES.valueCompat.toMutableList().apply {
             val index = indexOfFirst { it.id == storage.id }
