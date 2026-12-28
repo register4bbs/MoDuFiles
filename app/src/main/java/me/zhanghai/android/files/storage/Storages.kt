@@ -11,25 +11,14 @@ import me.zhanghai.android.files.util.valueCompat
 
 object Storages {
     /**
-     * Returns the storage whose root path is [path]. Matching is done on strings instead of
-     * [java8.nio.file.Path.equals] because remote paths also compare the file system instance,
-     * and that instance gets replaced once an idle file system closes, which made the breadcrumb
-     * matching unreliable (MoDuFiles).
+     * Returns the storage whose root path is [path] (MoDuFiles). Server storages are matched
+     * without resolving their path, so no file system instance gets created here.
      */
     fun findStorageWithRootPath(path: java8.nio.file.Path): Storage? =
-        Settings.STORAGES.valueCompat.find { storagePath ->
-            storagePath.path != null && pathMatchKey(storagePath.path!!) == pathMatchKey(path)
+        findServerWithRootPath(path) ?: Settings.STORAGES.valueCompat.find { storage ->
+            val storagePath = storage.path ?: return@find false
+            pathMatchKey(storagePath) == pathMatchKey(path)
         }
-
-    /** Whether [path] is [root] or lies inside it (string based, see [findStorageWithRootPath]). */
-    fun isPathInRoot(path: java8.nio.file.Path, root: java8.nio.file.Path): Boolean {
-        if (pathMatchHost(path) != pathMatchHost(root)) {
-            return false
-        }
-        val pathString = pathPart(path)
-        val rootString = pathPart(root)
-        return pathString == rootString || pathString.startsWith("$rootString/")
-    }
 
     internal fun pathMatchKey(path: java8.nio.file.Path): String =
         pathMatchHost(path) + "|" + pathPart(path)

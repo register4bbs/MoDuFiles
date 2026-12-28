@@ -12,6 +12,8 @@ import java8.nio.file.Path
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
 import me.zhanghai.android.files.storage.ServerConnections
 import me.zhanghai.android.files.storage.Storages
+import me.zhanghai.android.files.storage.findServerWithRootPath
+import me.zhanghai.android.files.storage.serverIdentity
 import me.zhanghai.android.files.util.valueCompat
 
 class BreadcrumbLiveData(
@@ -36,19 +38,26 @@ class BreadcrumbLiveData(
             val rootPath: Path
             val rootName: (Context) -> String
             if (navigationRoot != null && selectedIndex >= itemCount) {
+                val root = navigationRoot
                 rootPath = navigationRoot.path
-                rootName = { navigationRoot.getName(it) }
+                // MoDuFiles: for a server root show the server itself (custom name, or
+                // "user@host"); the start directory is spelled out by the segments after it.
+                rootName = { context ->
+                    findServerWithRootPath(root.path)?.serverIdentity() ?: root.getName(context)
+                }
             } else if (storage != null && storage.path != null && selectedIndex >= itemCount) {
-                val storagePath = storage.path!!
-                rootPath = storagePath
-                rootName = { storage.getName(it) }
+                val server = storage
+                rootPath = storage.path!!
+                rootName = { context -> server.serverIdentity() ?: server.getName(context) }
             } else if (nameProducers.isEmpty()) {
-                // MoDuFiles: name the leading file-system root of a server after the server
-                // (e.g. "user@192.168.0.1") instead of showing a bare "/".
+                // MoDuFiles: name the leading file-system root of a server after the server alone
+                // (custom name, or "user@host"), never including its start directory, and never a
+                // bare "/".
                 paths.add(path)
                 val server = ServerConnections.findServerContaining(path)
-                if (server != null) {
-                    nameProducers.add { server.getName(it) }
+                val serverName = server?.serverIdentity()
+                if (serverName != null) {
+                    nameProducers.add { serverName }
                 } else {
                     nameProducers.add { path.name }
                 }

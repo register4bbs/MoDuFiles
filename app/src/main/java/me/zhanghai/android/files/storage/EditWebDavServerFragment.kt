@@ -173,7 +173,7 @@ class EditWebDavServerFragment : Fragment() {
         val host = binding.hostEdit.text.toString().takeIfNotEmpty()
         val port = binding.portEdit.text.toString().takeIfNotEmpty()?.toIntOrNull()
             ?: protocol.defaultPort
-        val path = binding.pathEdit.text.toString().trim()
+        val path = normalizeServerRelativePath(binding.pathEdit.text.toString())
         val username = if (authenticationType == AuthenticationType.PASSWORD) {
             binding.usernameEdit.text.toString()
         } else {
@@ -295,7 +295,7 @@ class EditWebDavServerFragment : Fragment() {
                 errorEdit = binding.portEdit
             }
         }
-        val path = binding.pathEdit.text.toString().trim()
+        val path = normalizeServerRelativePath(binding.pathEdit.text.toString())
         val name = binding.nameEdit.text.toString().takeIfNotEmpty()
         val (username, authentication) = when (authenticationType) {
             AuthenticationType.PASSWORD -> {

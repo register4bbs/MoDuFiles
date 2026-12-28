@@ -169,7 +169,7 @@ class EditSftpServerFragment : Fragment() {
         val host = binding.hostEdit.text.toString().takeIfNotEmpty()
         val port = binding.portEdit.text.toString().takeIfNotEmpty()?.toIntOrNull()
             ?: Authority.DEFAULT_PORT
-        val path = binding.pathEdit.text.toString().trim()
+        val path = normalizeServerRelativePath(binding.pathEdit.text.toString())
         val username = binding.usernameEdit.text.toString()
         binding.nameLayout.placeholderText = if (host != null) {
             val authority = Authority(host, port, username)
@@ -301,7 +301,7 @@ class EditSftpServerFragment : Fragment() {
                 errorEdit = binding.portEdit
             }
         }
-        val path = binding.pathEdit.text.toString().trim()
+        val path = normalizeServerRelativePath(binding.pathEdit.text.toString())
         val name = binding.nameEdit.text.toString().takeIfNotEmpty()
         val username = binding.usernameEdit.text.toString().takeIfNotEmpty()
         if (username == null) {

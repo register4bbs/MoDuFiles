@@ -162,7 +162,7 @@ class EditSmbServerFragment : Fragment() {
         val host = binding.hostEdit.text.toString().takeIfNotEmpty()
         val port = binding.portEdit.text.toString().takeIfNotEmpty()?.toIntOrNull()
             ?: Authority.DEFAULT_PORT
-        val path = binding.pathEdit.text.toString().trim()
+        val path = normalizeServerRelativePath(binding.pathEdit.text.toString())
         val username: String
         val domain: String?
         when (authenticationType) {
@@ -280,7 +280,7 @@ class EditSmbServerFragment : Fragment() {
                 errorEdit = binding.portEdit
             }
         }
-        val path = binding.pathEdit.text.toString().trim()
+        val path = normalizeServerRelativePath(binding.pathEdit.text.toString())
         val name = binding.nameEdit.text.toString().takeIfNotEmpty()
         val username: String?
         val domain: String?

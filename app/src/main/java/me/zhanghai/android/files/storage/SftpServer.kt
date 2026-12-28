@@ -39,13 +39,19 @@ class SftpServer(
         get() = R.drawable.computer_icon_white_24dp
 
     override fun getDefaultName(context: Context): String =
-        if (relativePath.isNotEmpty()) "$authority/$relativePath" else authority.toString()
+        authority.toString()
 
     override val description: String
         get() = authority.toString()
 
     override val path: Path
-        get() = authority.createSftpRootPath().resolve(relativePath)
+        get() {
+        // MoDuFiles: normalize the stored start directory so that a path entered with
+        // or without a trailing slash behaves identically.
+        val root = authority.createSftpRootPath()
+        val relative = normalizeServerRelativePath(relativePath)
+        if (relative.isEmpty()) root else root.resolve(relative)
+    }
 
     override fun createEditIntent(): Intent =
         EditSftpServerActivity::class.createIntent().putArgs(EditSftpServerFragment.Args(this))

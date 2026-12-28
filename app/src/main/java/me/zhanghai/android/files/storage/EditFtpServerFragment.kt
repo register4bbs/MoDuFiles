@@ -184,7 +184,7 @@ class EditFtpServerFragment : Fragment() {
         val host = binding.hostEdit.text.toString().takeIfNotEmpty()
         val port = binding.portEdit.text.toString().takeIfNotEmpty()?.toIntOrNull()
             ?: protocol.defaultPort
-        val path = binding.pathEdit.text.toString().trim()
+        val path = normalizeServerRelativePath(binding.pathEdit.text.toString())
         val username = when (authenticationType) {
             AuthenticationType.PASSWORD -> binding.usernameEdit.text.toString()
             AuthenticationType.ANONYMOUS -> Authority.ANONYMOUS_USERNAME
@@ -333,7 +333,7 @@ class EditFtpServerFragment : Fragment() {
                 errorEdit = binding.portEdit
             }
         }
-        val path = binding.pathEdit.text.toString().trim()
+        val path = normalizeServerRelativePath(binding.pathEdit.text.toString())
         val name = binding.nameEdit.text.toString().takeIfNotEmpty()
         val username: String?
         val password: String
