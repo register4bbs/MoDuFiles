@@ -6,7 +6,10 @@
 package me.zhanghai.android.files.provider.ftp.client
 
 import java8.nio.file.Path as Java8Path
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.IOException
+import java.net.SocketException
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
@@ -32,6 +35,12 @@ import org.apache.commons.net.ftp.FTPReply
 import org.apache.commons.net.ftp.FTPSClient
 
 object Client {
+    /** Socket buffer size for FTP control and data connections (MoDuFiles). */
+    private const val FTP_SOCKET_BUFFER_SIZE = 1024 * 1024
+
+    /** Stream buffer used while streaming a whole file (MoDuFiles). */
+    private const val FTP_TRANSFER_BUFFER_SIZE = 128 * 1024
+
     private val TIMESTAMP_FORMATTER =
         DateTimeFormatter.ofPattern("yyyyMMddHHmmss", Locale.ROOT)
             .withChronology(IsoChronology.INSTANCE)
@@ -90,12 +99,23 @@ object Client {
             // This has to be set before connect().
             controlEncoding = authority.encoding
             listHiddenFiles = true
+            // MoDuFiles: enlarge the control/data socket buffers and disable Nagle, otherwise a
+            // transfer crawls along in 8 KiB pieces even on a local area network.
+            // setBufferSize has to be called before connecting to affect the data connections.
+            setBufferSize(FTP_SOCKET_BUFFER_SIZE)
             // MoDuFiles change (modeled after MoDuFTP): fall back from PASV intranet addresses
             // to the control connection's peer address, and keep connections alive with TCP
             // keep-alive on every socket created by this factory.
             setSocketFactory(socketFactory)
             connect(remoteAddress, authority.port)
             socketFactory.controlPeerAddress = remoteAddress
+            // MoDuFiles: small delayed packets stall bulk transfers, so disable Nagle on the
+            // control connection (the data connections inherit the enlarged socket buffer).
+            try {
+                setTcpNoDelay(true)
+            } catch (e: SocketException) {
+                e.printStackTrace()
+            }
             try {
                 if (!FTPReply.isPositiveCompletion(replyCode)) {
                     throwNegativeReplyCodeException()
@@ -339,7 +359,11 @@ object Client {
             releaseClient(authority, client)
             throw t
         }
-        return CompletePendingCommandInputStream(inputStream, authority, client)
+        // MoDuFiles: read ahead in large blocks instead of one small socket read per 8 KiB.
+        return BufferedInputStream(
+            CompletePendingCommandInputStream(inputStream, authority, client),
+            FTP_TRANSFER_BUFFER_SIZE
+        )
     }
 
     @Throws(IOException::class)
@@ -417,17 +441,34 @@ object Client {
     }
 
     @Throws(IOException::class)
-    fun storeFile(path: Path): OutputStream {
+    fun storeFile(path: Path): OutputStream =
+        storeFile(path, append = false)
+
+    /**
+     * Streams [path] through a single data connection. MoDuFiles: [append] resumes an interrupted
+     * upload instead of restarting it, and both directions are buffered so that a copy loop feeds
+     * the socket in large blocks.
+     */
+    @Throws(IOException::class)
+    fun storeFile(path: Path, append: Boolean): OutputStream {
         val authority = path.authority
         val client = acquireClient(authority)
-        val outputStream = try {
-            client.storeFileStream(path.remotePath) ?: client.throwNegativeReplyCodeException()
+        val stream = try {
+            val dataStream = if (append) {
+                client.appendFileStream(path.remotePath)
+            } else {
+                client.storeFileStream(path.remotePath)
+            }
+            dataStream ?: client.throwNegativeReplyCodeException()
         } catch (t: Throwable) {
             releaseClient(authority, client)
             throw t
         }
-        return NotifyEntryModifiedOutputStream(
-            CompletePendingCommandOutputStream(outputStream, authority, client), path as Java8Path
+        return BufferedOutputStream(
+            NotifyEntryModifiedOutputStream(
+                CompletePendingCommandOutputStream(stream, authority, client), path as Java8Path
+            ),
+            FTP_TRANSFER_BUFFER_SIZE
         )
     }
 

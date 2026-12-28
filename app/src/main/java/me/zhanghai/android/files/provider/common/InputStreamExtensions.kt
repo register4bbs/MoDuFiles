@@ -10,6 +10,15 @@ import java.io.InputStream
 import java.io.InterruptedIOException
 import java.io.OutputStream
 
+/**
+ * Buffer used by the streaming copy loops of the file providers.
+ *
+ * MoDuFiles: the previous 8 KiB buffer meant one round trip every 8 KiB, which throttled server
+ * transfers far below what a local area network can carry (an SFTP write is acknowledged
+ * individually, so the transfer used to run at roughly 8 KiB per round trip).
+ */
+const val COPY_BUFFER_SIZE: Int = 128 * 1024
+
 // Can handle ProgressCopyOption.
 @Throws(IOException::class)
 fun InputStream.copyTo(
@@ -17,7 +26,7 @@ fun InputStream.copyTo(
     intervalMillis: Long,
     listener: ((Long) -> Unit)?
 ) {
-    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    val buffer = ByteArray(COPY_BUFFER_SIZE)
     var lastProgressMillis = System.currentTimeMillis()
     var copiedSize = 0L
     while (true) {
