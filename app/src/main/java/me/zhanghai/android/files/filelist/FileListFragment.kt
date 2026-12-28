@@ -79,6 +79,7 @@ import me.zhanghai.android.files.file.fileProviderUri
 import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.file.isImage
 import me.zhanghai.android.files.filejob.FileJobService
+import me.zhanghai.android.files.storage.Storages
 import me.zhanghai.android.files.filejob.TransferProgressStore
 import me.zhanghai.android.files.filelist.FileSortOptions.By
 import me.zhanghai.android.files.filelist.FileSortOptions.Order
@@ -756,13 +757,19 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         if (!Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat) {
             files = files.filterNot { it.isHidden }
         }
-        // MoDuFiles: add a ".." entry so the parent directory is one tap away. Directories are
-        // already listed before files (see Settings.FILE_LIST_SORT_OPTIONS default).
+        // MoDuFiles: add a ".." entry so that the parent directory is one tap away (directories
+        // are listed before files by default). The entry is omitted inside a storage/server root
+        // and while searching, because going above the root of a limited account only produced
+        // permission errors and kept re-triggering the directory observer.
         val isSearching = viewModel.searchState.isSearching
-        val parentEntry = if (isSearching) {
+        val path = viewModel.currentPath
+        val parentPath = path.parent
+        val parentEntry = if (isSearching || parentPath == null
+            || Storages.findStorageWithRootPath(path) != null
+        ) {
             null
         } else {
-            viewModel.currentPath.parent?.let { runCatching { it.createParentEntryItem() }.getOrNull() }
+            runCatching { parentPath.createParentEntryItem() }.getOrNull()
         }
         adapter.replaceListAndIsSearching(files, isSearching, parentEntry)
     }

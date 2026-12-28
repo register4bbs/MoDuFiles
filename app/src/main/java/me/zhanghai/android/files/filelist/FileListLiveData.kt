@@ -38,15 +38,15 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
      */
     private var isRefreshPending = false
 
+    private var isRefreshDeferred = false
+
+    private var lastLoadTimeMillis = 0L
+
     private val transferProgressObserver =
         Observer<TransferProgressStore.State> { state ->
             if (state.activeJobs.isEmpty() && isRefreshPending) {
                 isRefreshPending = false
-                if (hasActiveObservers()) {
-                    loadValue()
-                } else {
-                    isChangedWhileInactive = true
-                }
+                reloadNow()
             }
         }
 
@@ -91,6 +91,25 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
             return
         }
         isRefreshPending = false
+        val elapsedSinceLastLoad = System.currentTimeMillis() - lastLoadTimeMillis
+        if (elapsedSinceLastLoad < MIN_RELOAD_INTERVAL_MILLIS) {
+            // MoDuFiles: coalesce bursts of change events (for example a remote directory
+            // observer that reports a change on every poll) so the list no longer restarts
+            // continuously; a single trailing refresh is scheduled instead.
+            isRefreshDeferred = true
+            if (!handler.hasCallbacks(deferredRefreshRunnable)) {
+                handler.postDelayed(
+                    deferredRefreshRunnable, MIN_RELOAD_INTERVAL_MILLIS - elapsedSinceLastLoad
+                )
+            }
+            return
+        }
+        reloadNow()
+    }
+
+    private fun reloadNow() {
+        isRefreshDeferred = false
+        lastLoadTimeMillis = System.currentTimeMillis()
         if (hasActiveObservers()) {
             loadValue()
         } else {
@@ -106,8 +125,13 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
     }
 
     override fun close() {
+        handler.removeCallbacks(deferredRefreshRunnable)
         TransferProgressStore.liveData.removeObserver(transferProgressObserver)
         observer.close()
         future?.cancel(true)
+    }
+    companion object {
+        /** Minimum delay between two directory reloads triggered by change events (MoDuFiles). */
+        private const val MIN_RELOAD_INTERVAL_MILLIS = 1_000L
     }
 }

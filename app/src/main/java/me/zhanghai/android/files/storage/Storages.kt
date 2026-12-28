@@ -11,11 +11,37 @@ import me.zhanghai.android.files.util.valueCompat
 
 object Storages {
     /**
-     * Returns the storage whose root path is exactly [path], used by the MoDuFiles breadcrumb bar
-     * to start the trail at a storage/server root.
+     * Returns the storage whose root path is [path]. Matching is done on strings instead of
+     * [java8.nio.file.Path.equals] because remote paths also compare the file system instance,
+     * and that instance gets replaced once an idle file system closes, which made the breadcrumb
+     * matching unreliable (MoDuFiles).
      */
     fun findStorageWithRootPath(path: java8.nio.file.Path): Storage? =
-        Settings.STORAGES.valueCompat.find { it.path != null && it.path == path }
+        Settings.STORAGES.valueCompat.find { storagePath ->
+            storagePath.path != null && pathMatchKey(storagePath.path!!) == pathMatchKey(path)
+        }
+
+    /** Whether [path] is [root] or lies inside it (string based, see [findStorageWithRootPath]). */
+    fun isPathInRoot(path: java8.nio.file.Path, root: java8.nio.file.Path): Boolean {
+        if (pathMatchHost(path) != pathMatchHost(root)) {
+            return false
+        }
+        val pathString = pathPart(path)
+        val rootString = pathPart(root)
+        return pathString == rootString || pathString.startsWith("$rootString/")
+    }
+
+    internal fun pathMatchKey(path: java8.nio.file.Path): String =
+        pathMatchHost(path) + "|" + pathPart(path)
+
+    internal fun pathMatchHost(path: java8.nio.file.Path): String = try {
+        path.toUri().host ?: path.toUri().scheme ?: ""
+    } catch (e: Exception) {
+        ""
+    }
+
+    internal fun pathPart(path: java8.nio.file.Path): String =
+        path.toString().trimEnd('/').ifEmpty { "/" }
 
     fun addOrReplace(storage: Storage) {
         val storages = Settings.STORAGES.valueCompat.toMutableList().apply {

@@ -65,6 +65,8 @@ object ServerConnections {
      * (MoDuFiles) to label the first segment with the server name instead of a bare "/".
      */
     fun findServerContaining(path: java8.nio.file.Path): Storage? {
+        val pathString = Storages.pathPart(path)
+        val host = Storages.pathMatchHost(path)
         for (storage in Settings.STORAGES.valueCompat) {
             if (storage !is FtpServer && storage !is SftpServer && storage !is SmbServer &&
                 storage !is WebDavServer
@@ -72,7 +74,21 @@ object ServerConnections {
                 continue
             }
             val serverPath = storage.path ?: continue
-            if (path == serverPath || path.startsWith(serverPath)) {
+            if (Storages.pathMatchHost(serverPath) != host) {
+                continue
+            }
+            val serverString = Storages.pathPart(serverPath)
+            // Either inside the server root, or one of its ancestors: a server added with the
+            // path "/tmp/a" still shows the bare "/" and "/tmp" segments above it, and those
+            // segments belong to this server too (MoDuFiles breadcrumb).
+            val isSelfOrDescendant = pathString == serverString ||
+                pathString.startsWith("$serverString/")
+            val isAncestor = if (pathString == "/") {
+                serverString.startsWith("/")
+            } else {
+                serverString.startsWith("$pathString/")
+            }
+            if (isSelfOrDescendant || isAncestor) {
                 return storage
             }
         }
