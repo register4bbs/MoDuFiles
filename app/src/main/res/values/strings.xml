@@ -784,6 +784,17 @@
         <item>Automatic</item>
         <item>Root access only</item>
     </string-array>
+    <string name="settings_file_list_density_title">List font and line spacing</string>
+    <string-array name="settings_file_list_density_entries">
+        <item>Comfortable</item>
+        <item>Compact</item>
+        <item>Very compact</item>
+    </string-array>
+    <string-array name="pref_entry_values_file_list_density">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
     <string name="settings_archive_file_name_encoding_title">Archive file name encoding</string>
     <string name="settings_open_apk_default_action_title">Open Android package</string>
     <string-array name="settings_open_apk_default_action_entries">

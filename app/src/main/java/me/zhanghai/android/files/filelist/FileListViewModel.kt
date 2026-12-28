@@ -227,12 +227,6 @@ class FileListViewModel : ViewModel() {
         }
 
     private val _isRequestingNotificationPermissionLiveData = MutableLiveData(false)
-    var isNotificationPermissionRequested: Boolean
-        get() = _isRequestingNotificationPermissionLiveData.valueCompat
-        set(value) {
-            _isRequestingNotificationPermissionLiveData.value = value
-        }
-
     override fun onCleared() {
         _fileListLiveData.close()
     }

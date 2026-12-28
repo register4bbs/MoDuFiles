@@ -43,7 +43,8 @@ class BreadcrumbLiveData(
                 // MoDuFiles: for a server root show the server itself (custom name, or
                 // "user@host"); the start directory is spelled out by the segments after it.
                 rootName = { context ->
-                    findServerWithRootPath(root.path)?.serverIdentity() ?: root.getName(context)
+                    findServerWithRootPath(root.path)?.serverIdentity()
+                        ?: remoteIdentityFromPath(root.path) ?: root.getName(context)
                 }
             } else if (storage != null && storage.path != null && selectedIndex >= itemCount) {
                 val server = storage
@@ -54,8 +55,12 @@ class BreadcrumbLiveData(
                 // (custom name, or "user@host"), never including its start directory, and never a
                 // bare "/".
                 paths.add(path)
+                // MoDuFiles: the leading segment of a remote file system always identifies the
+                // server — either through a matching storage entry, or straight from the path URI
+                // (so that browsing above a start directory, e.g. "/" when the storage opens at
+                // "/tmp/a", keeps showing the server address instead of a bare "/").
                 val server = ServerConnections.findServerContaining(path)
-                val serverName = server?.serverIdentity()
+                val serverName = server?.serverIdentity() ?: remoteIdentityFromPath(path)
                 if (serverName != null) {
                     nameProducers.add { serverName }
                 } else {
@@ -85,6 +90,43 @@ class BreadcrumbLiveData(
         }
         val breadcrumbData = BreadcrumbData(paths, nameProducers, selectedIndex)
         value = breadcrumbData
+    }
+
+    /**
+     * Reads a "user@host:port" style identity straight from a remote path's URI (MoDuFiles), so
+     * the leading breadcrumb segment never collapses to a bare "/" even when no storage matches.
+     */
+    private fun remoteIdentityFromPath(path: Path): String? = try {
+        val uri = path.toUri()
+        val scheme = uri.scheme?.lowercase()
+        val host = uri.host
+        if (scheme !in REMOTE_SCHEMES || host.isNullOrEmpty()) {
+            null
+        } else {
+            val userInfo = uri.userInfo
+            val port = uri.port.takeIf { it > 0 && it != defaultPortOf(scheme) }
+            buildString {
+                if (!userInfo.isNullOrEmpty()) {
+                    append(userInfo).append('@')
+                }
+                append(host)
+                if (port != null) {
+                    append(':').append(port)
+                }
+            }
+        }
+    } catch (e: Exception) {
+        e.printStackTrace()
+        null
+    }
+
+    private fun defaultPortOf(scheme: String): Int = when (scheme) {
+        "ftp", "dav" -> 21
+        "ftps" -> 990
+        "sftp" -> 22
+        "smb" -> 445
+        "davs" -> 443
+        else -> -1
     }
 
     private fun isRemoteScheme(path: Path): Boolean = try {

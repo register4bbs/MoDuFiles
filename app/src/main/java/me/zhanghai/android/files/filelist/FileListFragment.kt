@@ -150,8 +150,6 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     RenameFileDialogFragment.Listener, CreateFileDialogFragment.Listener,
     CreateDirectoryDialogFragment.Listener, NavigateToPathDialogFragment.Listener,
     NavigationFragment.Listener, ShowRequestAllFilesAccessRationaleDialogFragment.Listener,
-    ShowRequestNotificationPermissionRationaleDialogFragment.Listener,
-    ShowRequestNotificationPermissionInSettingsRationaleDialogFragment.Listener,
     ShowRequestStoragePermissionRationaleDialogFragment.Listener,
     ShowRequestStoragePermissionInSettingsRationaleDialogFragment.Listener {
     private val requestAllFilesAccessLauncher = registerForActivityResult(
@@ -163,15 +161,6 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private val requestStoragePermissionInSettingsLauncher = registerForActivityResult(
         RequestPermissionInSettingsContract(android.Manifest.permission.WRITE_EXTERNAL_STORAGE),
         this::onRequestStoragePermissionInSettingsResult
-    )
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private val requestNotificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission(), this::onRequestNotificationPermissionResult
-    )
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private val requestNotificationPermissionInSettingsLauncher = registerForActivityResult(
-        RequestPermissionInSettingsContract(android.Manifest.permission.POST_NOTIFICATIONS),
-        this::onRequestNotificationPermissionInSettingsResult
     )
 
     private val args by args<Args>()
@@ -360,6 +349,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             binding.breadcrumbLayout.setData(it)
         }
         viewModel.viewTypeLiveData.observe(viewLifecycleOwner) { onViewTypeChanged(it) }
+        Settings.FILE_LIST_DENSITY.observe(viewLifecycleOwner) { adapter.density = it }
         // Live data only calls observeForever() on its sources when it is active, so we have to
         // make view type live data active first (so that it can load its initial value) before we
         // register another observer that needs to get the view type.
@@ -388,11 +378,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     override fun onResume() {
         super.onResume()
 
-        if (!viewModel.isNotificationPermissionRequested) {
-            ensureStorageAccess()
-        }
+        // MoDuFiles: the notification-permission request was removed; storage access is still
+        // checked here so that a grant done in system settings takes effect on resume.
         if (!viewModel.isStorageAccessRequested) {
-            ensureNotificationPermission()
+            ensureStorageAccess()
         }
     }
 
@@ -1670,7 +1659,6 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             viewModel.isStorageAccessRequested = false
             // This isn't an onActivityResult() callback so it's not delivered before calling
             // onResume(), and we need to do this manually.
-            ensureNotificationPermission()
         }
     }
 
@@ -1729,74 +1717,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
     }
 
-    private fun ensureNotificationPermission() {
-        if (viewModel.isNotificationPermissionRequested) {
-            return
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
-                PackageManager.PERMISSION_GRANTED) {
-                if (shouldShowRequestPermissionRationale(
-                        android.Manifest.permission.POST_NOTIFICATIONS
-                    )) {
-                    ShowRequestNotificationPermissionRationaleDialogFragment.show(this)
-                } else {
-                    requestNotificationPermission()
-                }
-                viewModel.isNotificationPermissionRequested = true
-            }
-        }
-    }
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    override fun onShowRequestNotificationPermissionRationaleResult(shouldRequest: Boolean) {
-        if (shouldRequest) {
-            requestNotificationPermission()
-        } else {
-            viewModel.isNotificationPermissionRequested = false
-        }
-    }
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun requestNotificationPermission() {
-        requestNotificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-    }
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun onRequestNotificationPermissionResult(isGranted: Boolean) {
-        if (isGranted) {
-            viewModel.isNotificationPermissionRequested = false
-        } else if (shouldShowRequestPermissionRationale(
-            android.Manifest.permission.POST_NOTIFICATIONS
-        )) {
-            ShowRequestNotificationPermissionRationaleDialogFragment.show(this)
-        } else {
-            ShowRequestNotificationPermissionInSettingsRationaleDialogFragment.show(this)
-        }
-    }
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    override fun onShowRequestNotificationPermissionInSettingsRationaleResult(
-        shouldRequest: Boolean
-    ) {
-        if (shouldRequest) {
-            requestNotificationPermissionInSettings()
-        } else {
-            viewModel.isNotificationPermissionRequested = false
-        }
-    }
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun requestNotificationPermissionInSettings() {
-        requestNotificationPermissionInSettingsLauncher.launch(Unit)
-    }
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun onRequestNotificationPermissionInSettingsResult(isGranted: Boolean) {
-        if (isGranted) {
-            viewModel.isNotificationPermissionRequested = false
-        }
-    }
 
     companion object {
         private const val ACTION_VIEW_DOWNLOADS =

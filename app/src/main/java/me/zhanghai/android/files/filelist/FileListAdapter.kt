@@ -47,6 +47,18 @@ class FileListAdapter(
 ) : AnimatedListAdapter<FileItem, FileListAdapter.ViewHolder>(CALLBACK), PopupTextProvider {
     private var isSearching = false
 
+    /**
+     * Row font size and spacing preset (MoDuFiles, see Settings.FILE_LIST_DENSITY). The compact
+     * default follows the denser list of MoDuFTP: smaller texts and shorter rows.
+     */
+    var density: FileListDensity = FileListDensity.COMPACT
+        set(value) {
+            if (field != value) {
+                field = value
+                notifyItemRangeChanged(0, itemCount, PAYLOAD_CHECKED_CHANGED)
+            }
+        }
+
     private lateinit var _viewType: FileViewType
     var viewType: FileViewType
         get() = _viewType
@@ -220,6 +232,7 @@ class FileListAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int, payloads: List<Any>) {
         val file = getItem(position)
+        applyDensity(holder)
         val isDirectory = file.attributes.isDirectory
         val isEnabled = isFileSelectable(file) || isDirectory
         holder.itemLayout.isEnabled = isEnabled
@@ -411,6 +424,47 @@ class FileListAdapter(
 
     override val isAnimationEnabled: Boolean
         get() = Settings.FILE_LIST_ANIMATION.valueCompat
+
+    /**
+     * Applies the row height, icon size and text sizes of the current [density] preset. Called on
+     * every bind so that changing the setting takes effect immediately (MoDuFiles).
+     */
+    private fun applyDensity(holder: ViewHolder) {
+        val context = holder.itemView.context
+        val preset = density
+        val densityMultiplier = context.resources.displayMetrics.density
+        fun dp(value: Int): Int = (value * densityMultiplier).toInt()
+        fun sp(value: Float): Float = value * context.resources.displayMetrics.scaledDensity
+        if (viewType == FileViewType.LIST) {
+            holder.itemLayout.layoutParams?.let {
+                val height = dp(preset.rowHeightDp)
+                if (it.height != height) {
+                    it.height = height
+                    holder.itemLayout.requestLayout()
+                }
+            }
+            holder.iconLayout.layoutParams?.let {
+                val size = dp(preset.iconTouchTargetDp)
+                if (it.width != size || it.height != size) {
+                    it.width = size
+                    it.height = size
+                    holder.iconLayout.requestLayout()
+                }
+            }
+        }
+        holder.iconImage.layoutParams?.let {
+            val size = dp(preset.iconSizeDp)
+            if (it.width != size || it.height != size) {
+                it.width = size
+                it.height = size
+                holder.iconImage.requestLayout()
+            }
+        }
+        holder.nameText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+            sp(preset.nameTextSizeSp))
+        holder.descriptionText?.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+            sp(preset.descriptionTextSizeSp))
+    }
 
     companion object {
         private val PAYLOAD_STATE_CHANGED = Any()

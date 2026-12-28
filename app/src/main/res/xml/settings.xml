@@ -53,7 +53,15 @@
             android:entries="@array/settings_file_name_ellipsize_entries"
             android:entryValues="@array/pref_entry_values_file_name_ellipsize"
             app:useSimpleSummaryProvider="true" />
-    </PreferenceCategory>
+    
+        <rikka.preference.SimpleMenuPreference
+            android:key="@string/pref_key_file_list_density"
+            android:title="@string/settings_file_list_density_title"
+            android:defaultValue="@string/pref_default_value_file_list_density"
+            android:entries="@array/settings_file_list_density_entries"
+            android:entryValues="@array/pref_entry_values_file_list_density"
+            app:useSimpleSummaryProvider="true" />
+</PreferenceCategory>
 
     <PreferenceCategory android:title="@string/settings_behavior_title">
 

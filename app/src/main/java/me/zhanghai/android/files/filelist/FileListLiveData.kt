@@ -65,9 +65,19 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
         TransferProgressStore.liveData.observeForever(transferProgressObserver)
     }
 
-    fun loadValue() {
+    fun loadValue() = loadValue(silent = false)
+
+    /**
+     * MoDuFiles: a silent refresh keeps the currently displayed rows on screen while the new list
+     * is loaded. Remote file systems can report a directory change on every poll, and going
+     * through the loading state each time looked like the page was constantly reloading.
+     */
+    fun loadValue(silent: Boolean) {
         future?.cancel(true)
-        value = Loading(value?.value)
+        val previous = value?.value
+        if (!silent || previous == null) {
+            value = Loading(previous)
+        }
         future = (AsyncTask.THREAD_POOL_EXECUTOR as ExecutorService).submit<Unit> {
             val value = try {
                 path.newDirectoryStream().use { directoryStream ->
@@ -120,7 +130,8 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
         isRefreshDeferred = false
         lastLoadTimeMillis = System.currentTimeMillis()
         if (hasActiveObservers()) {
-            loadValue()
+            // Directory-change reloads are silent (MoDuFiles).
+            loadValue(silent = value?.value != null)
         } else {
             isChangedWhileInactive = true
         }
@@ -128,7 +139,7 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
 
     override fun onActive() {
         if (isChangedWhileInactive) {
-            loadValue()
+            loadValue(silent = value?.value != null)
             isChangedWhileInactive = false
         }
     }
