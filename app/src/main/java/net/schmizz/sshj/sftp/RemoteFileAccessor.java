@@ -8,6 +8,8 @@ package net.schmizz.sshj.sftp;
 import net.schmizz.concurrent.Promise;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 
 import androidx.annotation.NonNull;
 
@@ -20,8 +22,27 @@ public class RemoteFileAccessor {
         return file.asyncRead(offset, length);
     }
 
+    /**
+     * MoDuFiles: an input stream that keeps {@code maxUnconfirmedReads} read requests in flight.
+     *
+     * <p>{@link RemoteFile} only exposes these streams through inner classes, so they have to be
+     * created from inside this package.
+     */
     @NonNull
-    public static SFTPEngine getRequester(@NonNull RemoteFile file) {
-        return file.requester;
+    public static InputStream newReadAheadInputStream(@NonNull RemoteFile file,
+                                                      int maxUnconfirmedReads, long fileOffset) {
+        return file.new ReadAheadRemoteFileInputStream(maxUnconfirmedReads, fileOffset);
     }
+
+    /**
+     * MoDuFiles: an output stream that keeps {@code maxUnconfirmedWrites} write requests in flight,
+     * starting at {@code startingOffset} (used to append after a resumed part file).
+     */
+    @NonNull
+    public static OutputStream newPipelinedOutputStream(@NonNull RemoteFile file,
+                                                         long startingOffset,
+                                                         int maxUnconfirmedWrites) {
+        return file.new RemoteFileOutputStream(startingOffset, maxUnconfirmedWrites);
+    }
+
 }

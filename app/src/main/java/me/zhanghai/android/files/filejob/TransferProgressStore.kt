@@ -20,6 +20,8 @@ import kotlin.math.abs
  */
 object TransferProgressStore {
     class Job(
+        /** Identifies the job so that the UI can pause, resume or cancel it. */
+        val id: Int,
         val title: CharSequence,
         val transferred: Long,
         val total: Long,
@@ -28,7 +30,9 @@ object TransferProgressStore {
         /** Smoothed ETA in seconds; null while unknown. */
         val etaSeconds: Long?,
         val directoryCount: Int,
-        val fileCount: Int
+        val fileCount: Int,
+        /** MoDuFiles: whether the user paused this transfer. */
+        val isPaused: Boolean
     ) {
         val isIndeterminate: Boolean
             get() = total <= 0
@@ -60,6 +64,7 @@ object TransferProgressStore {
 
     private class JobInternal(
         var title: CharSequence,
+        var isPaused: Boolean,
         var transferred: Long,
         var total: Long,
         val window: RateWindow,
@@ -95,7 +100,7 @@ object TransferProgressStore {
         synchronized(jobs) {
             val internal = jobs.getOrPut(id) {
                 JobInternal(
-                    title, transferred, total, RateWindow(), null, 0, now,
+                    title, false, transferred, total, RateWindow(), null, 0, now,
                     directoryCount, fileCount
                 )
             }
@@ -116,6 +121,26 @@ object TransferProgressStore {
             )
             internal.lastDirectoryCount = directoryCount
             internal.lastFileCount = fileCount
+            mutableLiveData.postValue(toStateLocked())
+        }
+    }
+
+    /** MoDuFiles: marks a job as paused/resumed so that the banner can reflect it. */
+    @JvmStatic
+    fun setPaused(id: Int, paused: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        synchronized(jobs) {
+            val internal = jobs[id] ?: return
+            if (internal.isPaused == paused) {
+                return
+            }
+            internal.isPaused = paused
+            if (paused) {
+                // Do not let the paused time stay inside the speed window.
+                internal.window.pause()
+                internal.lastSpeedBps = 0
+                internal.lastEtaSeconds = null
+            }
             mutableLiveData.postValue(toStateLocked())
         }
     }
@@ -164,13 +189,13 @@ object TransferProgressStore {
         @JvmStatic get() = synchronized(jobs) { jobs.isNotEmpty() }
 
     private fun toStateLocked(): State = State(
-        jobs.values.map { it.toJob() },
+        jobs.map { (id, internal) -> internal.toJob(id) },
         finishedJobs.toList()
     )
 
-    private fun JobInternal.toJob(): Job = Job(
-        title, transferred, total, lastSpeedBps, lastEtaSeconds,
-        lastDirectoryCount, lastFileCount
+    private fun JobInternal.toJob(id: Int): Job = Job(
+        id, title, transferred, total, lastSpeedBps, lastEtaSeconds,
+        lastDirectoryCount, lastFileCount, isPaused
     )
 
     /** Jitter filtering from MoDuFTP: a change under 20% is ignored, otherwise only half is applied. */

@@ -17,6 +17,7 @@ import net.schmizz.keepalive.KeepAliveProvider
 import net.schmizz.sshj.sftp.FileAttributes
 import net.schmizz.sshj.sftp.FileMode
 import net.schmizz.sshj.sftp.OpenMode
+import me.zhanghai.android.files.util.enumSetOf
 import net.schmizz.sshj.sftp.RemoteFile
 import net.schmizz.sshj.sftp.Response
 import net.schmizz.sshj.sftp.SFTPClient
@@ -24,6 +25,8 @@ import net.schmizz.sshj.sftp.SFTPException
 import net.schmizz.sshj.transport.TransportException
 import net.schmizz.sshj.userauth.UserAuthException
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.Collections
 import java.util.WeakHashMap
 import java8.nio.file.Path as Java8Path
@@ -93,6 +96,30 @@ object Client {
         return NotifyEntryModifiedSeekableByteChannel(
             FileByteChannel(file, flags.contains(OpenMode.APPEND)), path as Java8Path
         )
+    }
+
+    /** MoDuFiles: opens a remote file for a pipelined sequential read (see [ReadAheadInputStream]). */
+    @Throws(ClientException::class)
+    fun openFileInputStream(path: Path): InputStream {
+        val file = open(path, enumSetOf(OpenMode.READ), FileAttributes.EMPTY)
+        return try {
+            ReadAheadInputStream(file)
+        } catch (e: IOException) {
+            file.closeSafe()
+            throw ClientException(e)
+        }
+    }
+
+    /** MoDuFiles: opens a remote file for a pipelined sequential write (see [PipelinedOutputStream]). */
+    @Throws(ClientException::class)
+    fun openFileOutputStream(
+        path: Path,
+        flags: Set<OpenMode>,
+        startingOffset: Long
+    ): OutputStream = try {
+        PipelinedOutputStream(open(path, flags, FileAttributes.EMPTY), startingOffset)
+    } catch (e: IOException) {
+        throw ClientException(e)
     }
 
     @Throws(ClientException::class)

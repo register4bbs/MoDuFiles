@@ -1115,23 +1115,28 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     job.total.asFileSize().formatHumanReadable(requireContext())
                 )
             }
-            if (job.speedBps > 0) {
-                detailParts += getString(
-                    R.string.transfer_progress_speed_format,
-                    job.speedBps.asFileSize().formatHumanReadable(requireContext())
-                )
-            }
-            job.etaSeconds?.let { etaSeconds ->
-                detailParts += when {
-                    etaSeconds >= 3600 -> getString(
-                        R.string.transfer_progress_eta_hours_format, etaSeconds / 3600,
-                        (etaSeconds % 3600) / 60
+            // MoDuFiles: a paused transfer shows its state instead of speed and ETA.
+            if (job.isPaused) {
+                detailParts += getString(R.string.transfer_progress_paused)
+            } else {
+                if (job.speedBps > 0) {
+                    detailParts += getString(
+                        R.string.transfer_progress_speed_format,
+                        job.speedBps.asFileSize().formatHumanReadable(requireContext())
                     )
-                    etaSeconds >= 60 -> getString(
-                        R.string.transfer_progress_eta_minutes_format, etaSeconds / 60,
-                        etaSeconds % 60
-                    )
-                    else -> getString(R.string.transfer_progress_eta_seconds_format, etaSeconds)
+                }
+                job.etaSeconds?.let { etaSeconds ->
+                    detailParts += when {
+                        etaSeconds >= 3600 -> getString(
+                            R.string.transfer_progress_eta_hours_format, etaSeconds / 3600,
+                            (etaSeconds % 3600) / 60
+                        )
+                        etaSeconds >= 60 -> getString(
+                            R.string.transfer_progress_eta_minutes_format, etaSeconds / 60,
+                            etaSeconds % 60
+                        )
+                        else -> getString(R.string.transfer_progress_eta_seconds_format, etaSeconds)
+                    }
                 }
             }
             binding.transferProgressDetailText.text = detailParts.joinToString(" · ")
@@ -1143,8 +1148,25 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 bar.isIndeterminate = true
             }
             bar.isVisible = true
-            binding.transferProgressCloseImage.isVisible = false
-            binding.transferProgressCloseImage.setOnClickListener(null)
+            // MoDuFiles: pause/resume and stop controls for the transfer in progress. Stopping
+            // keeps the part file, so the same transfer can be resumed afterwards.
+            binding.transferProgressPauseImage.isVisible = true
+            binding.transferProgressPauseImage.setImageResource(
+                if (job.isPaused) R.drawable.play_icon_white_24dp
+                else R.drawable.pause_icon_white_24dp
+            )
+            binding.transferProgressPauseImage.contentDescription = getString(
+                if (job.isPaused) R.string.transfer_progress_resume else R.string.transfer_progress_pause
+            )
+            binding.transferProgressPauseImage.setOnClickListener {
+                FileJobService.setPaused(job.id, !job.isPaused)
+            }
+            binding.transferProgressCloseImage.isVisible = true
+            binding.transferProgressCloseImage.contentDescription =
+                getString(R.string.transfer_progress_cancel)
+            binding.transferProgressCloseImage.setOnClickListener {
+                FileJobService.cancelJob(job.id)
+            }
         } else {
             // MoDuFiles change (modeled after MoDuFTP): finished transfers keep a result line
             // on screen (size, elapsed time and average speed) until the user closes it with ✕.
@@ -1170,7 +1192,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 }
             )
             bar.isVisible = false
+            binding.transferProgressPauseImage.isVisible = false
+            binding.transferProgressPauseImage.setOnClickListener(null)
             binding.transferProgressCloseImage.isVisible = true
+            binding.transferProgressCloseImage.contentDescription =
+                getString(R.string.transfer_progress_dismiss)
             binding.transferProgressCloseImage.setOnClickListener {
                 TransferProgressStore.dismissFinishedJobs()
             }
@@ -1792,6 +1818,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val transferProgressText: TextView,
         val transferProgressDetailText: TextView,
         val transferProgressBar: LinearProgressIndicator,
+        val transferProgressPauseImage: ImageView,
         val transferProgressCloseImage: ImageView,
         val bottomBarLayout: ViewGroup,
         val bottomToolbar: Toolbar,
@@ -1820,6 +1847,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     contentBinding.swipeRefreshLayout, contentBinding.recyclerView,
                     contentBinding.transferProgressLayout, contentBinding.transferProgressText,
                     contentBinding.transferProgressDetailText, contentBinding.transferProgressBar,
+                    contentBinding.transferProgressPauseImage,
                     contentBinding.transferProgressCloseImage,
                     bottomBarBinding.bottomBarLayout, bottomBarBinding.bottomToolbar,
                     bottomBarBinding.bottomCreateFileNameEdit, speedDialBinding.speedDialView

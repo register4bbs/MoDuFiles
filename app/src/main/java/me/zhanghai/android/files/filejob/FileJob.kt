@@ -5,6 +5,8 @@
 
 package me.zhanghai.android.files.filejob
 
+import me.zhanghai.android.files.provider.common.JobPauser
+import me.zhanghai.android.files.provider.common.JobPauses
 import me.zhanghai.android.files.util.showToast
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -13,6 +15,9 @@ import java.util.Random
 abstract class FileJob {
     val id = Random().nextInt()
 
+    /** MoDuFiles: allows the user to pause a running transfer from the in-app progress banner. */
+    internal val pauser = JobPauser()
+
     internal lateinit var service: FileJobService
         private set
 
@@ -20,6 +25,7 @@ abstract class FileJob {
         this.service = service
         val startedElapsedRealtime = android.os.SystemClock.elapsedRealtime()
         var completed = false
+        JobPauses.setCurrent(pauser)
         try {
             run()
             completed = true
@@ -31,6 +37,7 @@ abstract class FileJob {
             e.printStackTrace()
             service.showToast(e.toString())
         } finally {
+            JobPauses.setCurrent(null)
             TransferProgressStore.remove(id)
             if (completed) {
                 // MoDuFiles change (modeled after MoDuFTP): keep a completion notification

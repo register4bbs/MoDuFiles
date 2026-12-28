@@ -19,6 +19,15 @@ import java.io.OutputStream
  */
 const val COPY_BUFFER_SIZE: Int = 128 * 1024
 
+/** MoDuFiles: waits while the user paused this transfer, then honours cancellation. */
+@Throws(InterruptedIOException::class)
+private fun throwIfPausedOrInterrupted() {
+    JobPauses.awaitIfPaused()
+    if (Thread.interrupted()) {
+        throw InterruptedIOException()
+    }
+}
+
 // Can handle ProgressCopyOption.
 @Throws(IOException::class)
 fun InputStream.copyTo(
@@ -36,7 +45,7 @@ fun InputStream.copyTo(
         }
         outputStream.write(buffer, 0, readSize)
         copiedSize += readSize.toLong()
-        throwIfInterrupted()
+        throwIfPausedOrInterrupted()
         val currentTimeMillis = System.currentTimeMillis()
         if (listener != null && currentTimeMillis >= lastProgressMillis + intervalMillis) {
             listener(copiedSize)
@@ -60,9 +69,3 @@ fun InputStream.readFully(buffer: ByteArray, offset: Int, length: Int): Int {
     return totalReadSize
 }
 
-@Throws(InterruptedIOException::class)
-private fun throwIfInterrupted() {
-    if (Thread.interrupted()) {
-        throw InterruptedIOException()
-    }
-}
