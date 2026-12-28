@@ -352,7 +352,7 @@ class StorageTransferActivity : AppActivity() {
         private const val EXTRA_MODE = "mode"
         private const val MODE_EXPORT = "export"
         private const val FORMAT_VERSION = 1
-        private const val EXPORT_FILE_NAME = "mudofiles_servers.json"
+        private const val EXPORT_FILE_NAME = "modufiles_servers.json"
 
         private val Storage.isServer: Boolean
             get() = this is FtpServer || this is SftpServer || this is SmbServer ||

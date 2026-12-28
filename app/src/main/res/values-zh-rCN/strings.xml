@@ -671,6 +671,17 @@
     <string name="navigation_overflow_disconnect">断开连接</string>
     <string name="navigation_overflow_diagnose">连接诊断</string>
     <string name="navigation_app_manager_title">应用管理</string>
+    <string name="app_manager_search_hint">搜索应用</string>
+    <string name="app_manager_filter_user">用户应用</string>
+    <string name="app_manager_filter_system">系统应用</string>
+    <string name="app_manager_sort">排序</string>
+    <string name="app_manager_sort_by_name">按名称</string>
+    <string name="app_manager_sort_by_size">按大小</string>
+    <string name="app_manager_sort_by_install_time">按安装时间</string>
+    <string name="app_manager_sort_ascending">升序</string>
+    <string name="app_manager_sort_descending">降序</string>
+    <string name="app_manager_summary_format">用户应用 %1$d 个 · 系统应用 %2$d 个 · 当前显示 %3$d 个</string>
+    <string name="app_manager_item_subtitle_format">%1$s · %2$s\n%3$s</string>
     <string name="app_manager_backup_apk">备份 APK</string>
     <string name="app_manager_uninstall">卸载</string>
     <string name="app_manager_open">打开</string>

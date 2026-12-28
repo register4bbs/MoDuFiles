@@ -54,7 +54,7 @@ val appInitializers = listOf(
     ::createNotificationChannels
 )
 
-private const val COMMON_DEFAULTS_VERSION = 2
+private const val COMMON_DEFAULTS_VERSION = 3
 
 /**
  * MoDuFiles change, applied once per version bump:
@@ -95,7 +95,7 @@ private fun migrateCommonDirectoryDefaults() {
     preferences.edit().putInt(PREF_COMMON_DEFAULTS_VERSION, COMMON_DEFAULTS_VERSION).apply()
 }
 
-private const val PREF_COMMON_DEFAULTS_VERSION = "mudofiles_common_defaults_version"
+private const val PREF_COMMON_DEFAULTS_VERSION = "modufiles_common_defaults_version"
 
 private fun disableHiddenApiChecks() {
     HiddenApi.disableHiddenApiChecks()

@@ -29,9 +29,10 @@ import me.zhanghai.android.files.util.isGetPackageArchiveInfoCompatible
 import me.zhanghai.android.files.util.isMediaMetadataRetrieverCompatible
 import me.zhanghai.android.files.util.valueCompat
 import java.text.CollationKey
+import java.text.Collator
 
 val FileItem.name: String
-    get() = path.name
+    get() = if (isParentEntry) ".." else path.name
 
 val FileItem.baseName: String
     get() = if (attributes.isDirectory) name else name.asFileName().baseName
@@ -98,6 +99,16 @@ val FileItem.appDirectoryPackageName: String?
         }
         return APP_DIRECTORY_REGEX.matchEntire(name)?.groupValues?.get(1)
     }
+
+/**
+ * Creates the synthetic ".." entry that navigates to this directory's parent (MoDuFiles), shown
+ * at the top of every directory view that has a parent.
+ */
+fun Path.createParentEntryItem(): FileItem =
+    FileItem(
+        this, Collator.getInstance().getCollationKeyForFileName(name),
+        ParentDirectoryFileAttributes(), null, null, false, MimeType.DIRECTORY, true
+    )
 
 fun FileItem.createDummyArchiveRoot(): FileItem =
     FileItem(

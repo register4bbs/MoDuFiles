@@ -133,6 +133,9 @@ class FileListAdapter(
     }
 
     private fun isFileSelectable(file: FileItem): Boolean {
+        if (file.isParentEntry) {
+            return false
+        }
         val pickOptions = pickOptions ?: return true
         return when (pickOptions.mode) {
             PickOptions.Mode.OPEN_FILE, PickOptions.Mode.CREATE_FILE ->
@@ -153,11 +156,16 @@ class FileListAdapter(
         throw UnsupportedOperationException()
     }
 
-    fun replaceListAndIsSearching(list: List<FileItem>, isSearching: Boolean) {
+    fun replaceListAndIsSearching(
+        list: List<FileItem>,
+        isSearching: Boolean,
+        parentEntry: FileItem? = null
+    ) {
         val clear = this.isSearching != isSearching
         this.isSearching = isSearching
         val sortedList = if (!isSearching) list.sortedWith(sortOptions.createComparator()) else list
-        super.replace(sortedList, clear)
+        // MoDuFiles: keep the ".." entry pinned at the top, ahead of (directory-first) entries.
+        super.replace(if (parentEntry != null) listOf(parentEntry) + sortedList else sortedList, clear)
         rebuildFilePositionMap()
     }
 

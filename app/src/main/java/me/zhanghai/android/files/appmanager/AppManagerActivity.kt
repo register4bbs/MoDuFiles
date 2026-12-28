@@ -6,20 +6,27 @@
 package me.zhanghai.android.files.appmanager
 
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.AsyncTask
 import android.os.Bundle
 import android.os.Environment
+import android.view.inputmethod.EditorInfo
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.PopupMenu
+import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
 import java8.nio.file.Paths
 import kotlin.random.Random
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
+import me.zhanghai.android.files.app.defaultSharedPreferences
 import me.zhanghai.android.files.file.asFileSize
 import me.zhanghai.android.files.filelist.FileListActivity
 import me.zhanghai.android.files.util.ApkSmartRename
@@ -27,9 +34,9 @@ import me.zhanghai.android.files.util.layoutInflater
 import me.zhanghai.android.files.util.showToast
 
 /**
- * Installed-app manager (MoDuBox feature parity): list installed applications with icon, name,
- * version and APK size, and offer backup (copy the APK to the primary storage `backups/apps`
- * directory named after the app), uninstall and open actions.
+ * Installed-app manager laid out after MoDuBox: a user/system segmented list with search,
+ * sorting and refresh, plus backup (copy the APK to `backups/apps` named
+ * `应用名-v版本名.apk`), uninstall and open actions.
  */
 class AppManagerActivity : AppActivity() {
 
@@ -39,25 +46,120 @@ class AppManagerActivity : AppActivity() {
         val versionName: String?,
         val versionCode: Long,
         val size: Long,
-        val icon: android.graphics.drawable.Drawable?
+        val installTime: Long,
+        val isSystem: Boolean,
+        val icon: Drawable?
     )
 
+    private enum class SortBy { NAME, SIZE, INSTALL_TIME }
+
+    private lateinit var recyclerView: RecyclerView
     private lateinit var adapter: Adapter
     private lateinit var emptyText: android.view.View
+    private lateinit var summaryText: android.widget.TextView
+
+    private var userApps: List<AppEntry> = emptyList()
+    private var systemApps: List<AppEntry> = emptyList()
+
+    private var showUserApps = true
+    private var query: String = ""
+    private var sortBy: SortBy = SortBy.NAME
+    private var ascending: Boolean = true
+    private var isLoading = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_app_manager)
         title = getString(R.string.navigation_app_manager_title)
+        // Keep the content below the status bar instead of drawing into it.
+        findViewById<android.view.View>(R.id.appManagerLayout).fitsSystemWindows = true
         emptyText = findViewById(R.id.appManagerEmptyText)
-        val recyclerView = findViewById<RecyclerView>(R.id.recyclerView)
+        summaryText = findViewById(R.id.summaryText)
+        recyclerView = findViewById(R.id.recyclerView)
         recyclerView.layoutManager = LinearLayoutManager(this)
         adapter = Adapter()
         recyclerView.adapter = adapter
+        findViewById<android.view.View>(R.id.sortButton).setOnClickListener { showSortMenu(it) }
+        findViewById<android.view.View>(R.id.refreshButton).setOnClickListener { loadApps() }
+        findViewById<android.widget.EditText>(R.id.searchEdit).apply {
+            doAfterTextChanged { text ->
+                query = text?.toString()?.trim().orEmpty()
+                applyAndRender()
+            }
+            setOnEditorActionListener { _, actionId, _ ->
+                actionId == EditorInfo.IME_ACTION_SEARCH
+            }
+        }
+        findViewById<MaterialButtonToggleGroup>(R.id.filterToggleGroup).addOnButtonCheckedListener {
+                _, checkedId, isChecked ->
+            if (!isChecked) {
+                return@addOnButtonCheckedListener
+            }
+            showUserApps = checkedId == R.id.userAppsButton
+            applyAndRender()
+        }
+        restoreSortSettings()
         loadApps()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Reflect installs/uninstalls performed from the backup or uninstall screens.
+        if (!isLoading) {
+            loadApps()
+        }
+    }
+
+    private fun restoreSortSettings() {
+        val preferences = defaultSharedPreferences
+        sortBy = when (preferences.getString(PREF_SORT_BY, SortBy.NAME.name)) {
+            SortBy.SIZE.name -> SortBy.SIZE
+            SortBy.INSTALL_TIME.name -> SortBy.INSTALL_TIME
+            else -> SortBy.NAME
+        }
+        ascending = preferences.getBoolean(PREF_SORT_ASCENDING, true)
+    }
+
+    private fun showSortMenu(anchor: android.view.View) {
+        PopupMenu(this, anchor).apply {
+            menu.add(if (ascending) R.string.app_manager_sort_ascending else R.string.app_manager_sort_descending)
+                .setOnMenuItemClickListener {
+                    ascending = !ascending
+                    saveSortSettings()
+                    applyAndRender()
+                    true
+                }
+            menu.add(R.string.app_manager_sort_by_name).setOnMenuItemClickListener {
+                sortBy = SortBy.NAME
+                saveSortSettings()
+                applyAndRender()
+                true
+            }
+            menu.add(R.string.app_manager_sort_by_size).setOnMenuItemClickListener {
+                sortBy = SortBy.SIZE
+                saveSortSettings()
+                applyAndRender()
+                true
+            }
+            menu.add(R.string.app_manager_sort_by_install_time).setOnMenuItemClickListener {
+                sortBy = SortBy.INSTALL_TIME
+                saveSortSettings()
+                applyAndRender()
+                true
+            }
+            show()
+        }
+    }
+
+    private fun saveSortSettings() {
+        defaultSharedPreferences.edit()
+            .putString(PREF_SORT_BY, sortBy.name)
+            .putBoolean(PREF_SORT_ASCENDING, ascending)
+            .apply()
+    }
+
     private fun loadApps() {
+        isLoading = true
         AsyncTask.execute {
             val packageManager = packageManager
             val entries = try {
@@ -67,6 +169,12 @@ class AppManagerActivity : AppActivity() {
                         applicationInfo.loadLabel(packageManager).toString()
                     } catch (e: Exception) {
                         applicationInfo.packageName
+                    }
+                    val installTime = try {
+                        packageManager.getPackageInfo(packageInfo.packageName, 0)
+                            .firstInstallTime
+                    } catch (e: Exception) {
+                        0L
                     }
                     AppEntry(
                         packageName = packageInfo.packageName,
@@ -79,31 +187,69 @@ class AppManagerActivity : AppActivity() {
                         } catch (e: Exception) {
                             0L
                         },
+                        installTime = installTime,
+                        isSystem = (applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
                         icon = try {
                             applicationInfo.loadIcon(packageManager)
                         } catch (e: Exception) {
                             null
                         }
                     )
-                }.sortedBy { it.label.lowercase() }
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
                 emptyList()
             }
+            isLoading = false
             runOnUiThread {
-                adapter.submit(entries)
-                emptyText.visibility =
-                    if (entries.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
+                userApps = entries.filter { !it.isSystem }
+                systemApps = entries.filter { it.isSystem }
+                applyAndRender()
             }
         }
     }
 
+    private fun currentList(): List<AppEntry> {
+        val source = if (showUserApps) userApps else systemApps
+        val filtered = if (query.isEmpty()) {
+            source
+        } else {
+            source.filter {
+                it.label.contains(query, ignoreCase = true) ||
+                    it.packageName.contains(query, ignoreCase = true)
+            }
+        }
+        val byName = Comparator { a: AppEntry, b: AppEntry ->
+            a.label.compareTo(b.label, ignoreCase = true)
+        }
+        val bySize = compareBy(AppEntry::size)
+        val byTime = compareBy(AppEntry::installTime)
+        val comparator: Comparator<AppEntry> = when (sortBy) {
+            SortBy.NAME -> byName
+            SortBy.SIZE -> bySize
+            SortBy.INSTALL_TIME -> byTime
+        }.let { if (ascending) it else it.reversed() }
+        return filtered.sortedWith(comparator)
+    }
+
+    private fun applyAndRender() {
+        if (this::adapter.isInitialized.not()) {
+            return
+        }
+        val list = currentList()
+        adapter.submit(list)
+        summaryText.text = getString(
+            R.string.app_manager_summary_format, userApps.size, systemApps.size, list.size
+        )
+        emptyText.visibility = if (list.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
+    }
+
     private fun showAppDialog(entry: AppEntry) {
-        val items = listOf(
+        val items = arrayOf<CharSequence>(
             getString(R.string.app_manager_backup_apk),
             getString(R.string.app_manager_uninstall),
             getString(R.string.app_manager_open)
-        ).toTypedArray<CharSequence>()
+        )
         MaterialAlertDialogBuilder(this)
             .setTitle(entry.label)
             .setItems(items) { _, which ->
@@ -123,18 +269,13 @@ class AppManagerActivity : AppActivity() {
                 val applicationInfo = packageManager.getApplicationInfo(entry.packageName, 0)
                 val sourceFile = File(applicationInfo.sourceDir)
                 // Same backup location as MoDuBox: primary storage backups/apps.
-                val targetDirectory = File(
-                    Environment.getExternalStorageDirectory(), "backups/apps"
-                )
+                val targetDirectory = File(Environment.getExternalStorageDirectory(), "backups/apps")
                 if (!targetDirectory.isDirectory && !targetDirectory.mkdirs()) {
-                    throw java.io.IOException(
-                        "Cannot create directory ${targetDirectory.absolutePath}"
-                    )
+                    throw java.io.IOException("Cannot create directory ${targetDirectory.absolutePath}")
                 }
-                val targetName = ApkSmartRename.build(
-                    entry.label, entry.versionName
-                ) { candidate -> File(targetDirectory, candidate).exists() }
-                    ?: "app_${entry.packageName}_${entry.versionCode}_${Random.nextLong()}.apk"
+                val targetName = ApkSmartRename.build(entry.label, entry.versionName) { candidate ->
+                    File(targetDirectory, candidate).exists()
+                } ?: "app_${entry.packageName}_${entry.versionCode}_${Random.nextLong()}.apk"
                 val targetFile = File(targetDirectory, targetName)
                 sourceFile.inputStream().use { inputStream ->
                     targetFile.outputStream().use { outputStream ->
@@ -142,13 +283,8 @@ class AppManagerActivity : AppActivity() {
                     }
                 }
                 runOnUiThread {
-                    // MoDuFiles: the result stays on screen until dismissed manually (like the
-                    // transfer progress dialog) and offers an action to open the backup folder.
                     showBackupResultDialog(
-                        getString(R.string.app_manager_backup_done_title),
-                        getString(
-                            R.string.app_manager_backup_done_format, targetFile.absolutePath
-                        ),
+                        getString(R.string.app_manager_backup_done_title), targetFile.absolutePath,
                         targetDirectory
                     )
                 }
@@ -156,20 +292,18 @@ class AppManagerActivity : AppActivity() {
                 e.printStackTrace()
                 runOnUiThread {
                     showBackupResultDialog(
-                        getString(R.string.app_manager_backup_failed_title),
-                        getString(R.string.app_manager_backup_failed_format, e.toString()),
-                        null
+                        getString(R.string.app_manager_backup_failed_title), e.toString(), null
                     )
                 }
             }
         }
     }
 
-    private fun showBackupResultDialog(
-        title: String,
-        message: String,
-        openDirectory: File?
-    ) {
+    /**
+     * MoDuFiles: the backup result stays on screen until closed manually and offers to open the
+     * backup folder in the file list.
+     */
+    private fun showBackupResultDialog(title: String, message: String, openDirectory: File?) {
         if (isFinishing || isDestroyed) {
             return
         }
@@ -188,9 +322,7 @@ class AppManagerActivity : AppActivity() {
 
     private fun openBackupFolder(directory: File) {
         try {
-            startActivity(
-                FileListActivity.createViewIntent(Paths.get(directory.absolutePath))
-            )
+            startActivity(FileListActivity.createViewIntent(Paths.get(directory.absolutePath)))
         } catch (e: Exception) {
             e.printStackTrace()
             showToast(
@@ -202,9 +334,7 @@ class AppManagerActivity : AppActivity() {
 
     private fun uninstallApp(entry: AppEntry) {
         try {
-            startActivity(
-                Intent(Intent.ACTION_DELETE, Uri.parse("package:${entry.packageName}"))
-            )
+            startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${entry.packageName}")))
         } catch (e: Exception) {
             e.printStackTrace()
             showToast(getString(R.string.app_manager_backup_failed_format, e.toString()))
@@ -220,7 +350,7 @@ class AppManagerActivity : AppActivity() {
         }
     }
 
-    private class Adapter : RecyclerView.Adapter<Adapter.Holder>() {
+    private inner class Adapter : RecyclerView.Adapter<Adapter.Holder>() {
         private var entries: List<AppEntry> = emptyList()
 
         fun submit(entries: List<AppEntry>) {
@@ -239,22 +369,27 @@ class AppManagerActivity : AppActivity() {
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val entry = entries[position]
-            val binding = holder.binding
-            entry.icon?.let { binding.iconImage.setImageDrawable(it) }
-            binding.titleText.text = entry.label
-            val sizeText = if (entry.size > 0) {
-                entry.size.asFileSize().formatHumanReadable(binding.subtitleText.context)
-            } else {
-                "?"
-            }
-            binding.subtitleText.text = "${entry.versionName ?: "?"} ($sizeText)"
-            binding.root.setOnClickListener {
-                (binding.root.context as? AppManagerActivity)?.showAppDialog(entry)
-            }
+            holder.bind(entry)
         }
 
-        private class Holder(
-            val binding: me.zhanghai.android.files.databinding.AppManagerItemBinding
-        ) : RecyclerView.ViewHolder(binding.root)
+        inner class Holder(
+            private val binding: me.zhanghai.android.files.databinding.AppManagerItemBinding
+        ) : RecyclerView.ViewHolder(binding.root) {
+            fun bind(entry: AppEntry) {
+                entry.icon?.let { binding.iconImage.setImageDrawable(it) }
+                binding.titleText.text = entry.label
+                val sizeText = entry.size.asFileSize().formatHumanReadable(binding.subtitleText.context)
+                binding.subtitleText.text = binding.subtitleText.context.getString(
+                    R.string.app_manager_item_subtitle_format,
+                    entry.versionName ?: "?", sizeText, entry.packageName
+                )
+                binding.root.setOnClickListener { showAppDialog(entry) }
+            }
+        }
+    }
+
+    companion object {
+        private const val PREF_SORT_BY = "app_manager_sort_by"
+        private const val PREF_SORT_ASCENDING = "app_manager_sort_ascending"
     }
 }

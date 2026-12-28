@@ -756,7 +756,15 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         if (!Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat) {
             files = files.filterNot { it.isHidden }
         }
-        adapter.replaceListAndIsSearching(files, viewModel.searchState.isSearching)
+        // MoDuFiles: add a ".." entry so the parent directory is one tap away. Directories are
+        // already listed before files (see Settings.FILE_LIST_SORT_OPTIONS default).
+        val isSearching = viewModel.searchState.isSearching
+        val parentEntry = if (isSearching) {
+            null
+        } else {
+            viewModel.currentPath.parent?.let { runCatching { it.createParentEntryItem() }.getOrNull() }
+        }
+        adapter.replaceListAndIsSearching(files, isSearching, parentEntry)
     }
 
     private fun updateShowHiddenFilesMenuItem() {
@@ -1347,6 +1355,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun openFile(file: FileItem) {
+        if (file.isParentEntry) {
+            // MoDuFiles: the ".." entry navigates to the parent directory.
+            navigateTo(file.path)
+            return
+        }
         val pickOptions = viewModel.pickOptions
         if (pickOptions != null) {
             if (file.attributes.isDirectory) {

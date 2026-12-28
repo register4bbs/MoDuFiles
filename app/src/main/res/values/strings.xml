@@ -831,6 +831,17 @@
     <string name="navigation_overflow_disconnect">Disconnect</string>
     <string name="navigation_overflow_diagnose">Connection diagnostics</string>
     <string name="navigation_app_manager_title">App manager</string>
+    <string name="app_manager_search_hint">Search apps</string>
+    <string name="app_manager_filter_user">User apps</string>
+    <string name="app_manager_filter_system">System apps</string>
+    <string name="app_manager_sort">Sort</string>
+    <string name="app_manager_sort_by_name">By name</string>
+    <string name="app_manager_sort_by_size">By size</string>
+    <string name="app_manager_sort_by_install_time">By install time</string>
+    <string name="app_manager_sort_ascending">Ascending</string>
+    <string name="app_manager_sort_descending">Descending</string>
+    <string name="app_manager_summary_format">%1$d user apps, %2$d system apps, %3$d shown</string>
+    <string name="app_manager_item_subtitle_format">%1$s · %2$s\n%3$s</string>
     <string name="app_manager_backup_apk">Backup APK</string>
     <string name="app_manager_uninstall">Uninstall</string>
     <string name="app_manager_open">Open</string>
