@@ -46,12 +46,15 @@ jobs:
           # MoDuFiles: z in 1.0.z is the stored counter itself, so the first formal release
           # published after the reset is v1.0.0 and every later build adds one.
           BUILD_COUNT=$(cat app/build-count)
+          # versionCode must be a positive integer, and it stays above upstream's 40 so an
+          # upgrade path from an upstream-derived build keeps working.
+          VERSION_CODE=$((100 + BUILD_COUNT))
           echo "count=$BUILD_COUNT" >> "$GITHUB_OUTPUT"
           echo "version_name=1.0.$BUILD_COUNT" >> "$GITHUB_OUTPUT"
-          echo "version_code=$BUILD_COUNT" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "apk_name=MoDuFiles-v1.0.$BUILD_COUNT-release.apk" >> "$GITHUB_OUTPUT"
           echo "tag=v1.0.$BUILD_COUNT" >> "$GITHUB_OUTPUT"
-          echo "MoDuFiles v1.0.$BUILD_COUNT (versionCode $BUILD_COUNT)"
+          echo "MoDuFiles v1.0.$BUILD_COUNT (versionCode $VERSION_CODE)"
 
       - name: Decode signing keystore
         env:
@@ -132,7 +135,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          echo "${{ steps.version.outputs.count }}" > app/build-count
+          echo "$(( ${{ steps.version.outputs.count }} + 1 ))" > app/build-count
           git add app/build-count
           if git diff --cached --quiet; then
             echo "Build count already up to date."
