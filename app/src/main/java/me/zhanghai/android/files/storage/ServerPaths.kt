@@ -25,7 +25,7 @@ import me.zhanghai.android.files.util.valueCompat
  */
 fun normalizeServerRelativePath(raw: String?): String {
     val stack = mutableListOf<String>()
-    for (token in raw.orEmpty().trim().replace('\', '/').split('/')) {
+    for (token in raw.orEmpty().trim().replace('\\', '/').split('/')) {
         when {
             token.isEmpty() || token == "." -> Unit
             token == ".." -> if (stack.isNotEmpty()) stack.removeAt(stack.size - 1)
