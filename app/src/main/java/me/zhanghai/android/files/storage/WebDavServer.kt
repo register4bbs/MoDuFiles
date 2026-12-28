@@ -50,7 +50,7 @@ class WebDavServer(
         // or without a trailing slash behaves identically.
         val root = authority.createWebDavRootPath()
         val relative = normalizeServerRelativePath(relativePath)
-        if (relative.isEmpty()) root else root.resolve(relative)
+        return if (relative.isEmpty()) root else root.resolve(relative)
     }
 
     override fun createEditIntent(): Intent =
