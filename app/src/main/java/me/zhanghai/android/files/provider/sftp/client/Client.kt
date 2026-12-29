@@ -38,10 +38,6 @@ object Client {
 
     private val clients = mutableMapOf<Authority, SFTPClient>()
 
-    private const val CIPHER_AES_128_GCM = "aes128-gcm@openssh.com"
-
-    private const val CIPHER_AES_256_GCM = "aes256-gcm@openssh.com"
-
 
     private val directoryFileAttributesCache =
         Collections.synchronizedMap(WeakHashMap<Path, FileAttributes>())
@@ -129,12 +125,13 @@ object Client {
 
     /**
      * MoDuFiles: opens a remote file for a sequential write with several packets in flight on this
-     * one connection (see [PipelinedOutputStream]).
+     * one connection (see [PipelinedOutputStream]). [startingOffset] is the size of the part file
+     * when an interrupted upload resumes.
      */
     @Throws(ClientException::class)
-    fun openFileOutputStream(path: Path, flags: Set<OpenMode>): OutputStream =
+    fun openFileOutputStream(path: Path, flags: Set<OpenMode>, startingOffset: Long): OutputStream =
         try {
-            val stream = PipelinedOutputStream(open(path, flags, FileAttributes.EMPTY))
+            val stream = PipelinedOutputStream(open(path, flags, FileAttributes.EMPTY), startingOffset)
             // The byte channel path reports modifications through NotifyEntryModifiedSeekableByteChannel;
             // do the equivalent here so an open directory still refreshes after a write.
             object : DelegateOutputStream(stream) {
@@ -282,35 +279,6 @@ object Client {
         LocalWatchService.onEntryDeleted(path as Java8Path)
     }
 
-    /**
-     * MoDuFiles: configuration for new SSH connections.
-     *
-     * Two deviations from sshj's defaults, both measured concerns:
-     *
-     *  * transport keep-alive heartbeats, so an idle pooled connection is not dropped by a NAT or
-     *    by the server while the app is running;
-     *  * AES-GCM ciphers moved to the front of the preference list. sshj puts
-     *    chacha20-poly1305@openssh.com first, and ChaCha20-Poly1305 has no hardware support on
-     *    ARM mobile SoCs while AES does (AESE/AESCK), plus GCM needs no separate MAC pass. Every
-     *    other algorithm keeps its original position, so a server without GCM still negotiates
-     *    exactly as before.
-     *
-     * There is deliberately no rekey tuning: sshj never re-exchanges keys by itself, so the
-     * OpenSSH habit of a rekey every 256 MiB does not apply here.
-     */
-    private fun newConfig(): DefaultConfig = DefaultConfig().apply {
-        keepAliveProvider = KeepAliveProvider.KEEP_ALIVE
-        val all = cipherFactories
-        val preferred = all.filter {
-            it.name == CIPHER_AES_128_GCM || it.name == CIPHER_AES_256_GCM
-        }
-        if (preferred.isNotEmpty()) {
-            setCipherFactories(preferred + all.filter {
-                it.name != CIPHER_AES_128_GCM && it.name != CIPHER_AES_256_GCM
-            })
-        }
-    }
-
     @Throws(ClientException::class)
     private fun getClient(authority: Authority): SFTPClient {
         synchronized(clients) {
@@ -325,7 +293,12 @@ object Client {
             }
             val authentication = authenticator.getAuthentication(authority)
                 ?: throw ClientException("No authentication found for $authority")
-            val sshClient = SSHClient(newConfig()).apply {
+            val sshClient = SSHClient(DefaultConfig().apply {
+                // MoDuFiles change (modeled after MoDuFTP's session keep-alive): send transport
+                // level keep-alive heartbeats so idle pooled connections are not dropped by
+                // NATs or servers while the app is running.
+                keepAliveProvider = KeepAliveProvider.KEEP_ALIVE
+            }).apply {
                 addHostKeyVerifier(TofuHostKeyVerifier(authority.host, authority.port))
             }
             try {
@@ -378,7 +351,9 @@ object Client {
                 "（${System.currentTimeMillis() - dnsStarted} ms）"
         )
         val address = addresses.first()
-        val sshClient = SSHClient(newConfig()).apply {
+        val sshClient = SSHClient(DefaultConfig().apply {
+            keepAliveProvider = KeepAliveProvider.KEEP_ALIVE
+        }).apply {
             addHostKeyVerifier(TofuHostKeyVerifier(authority.host, authority.port))
         }
         val tcpStarted = System.currentTimeMillis()

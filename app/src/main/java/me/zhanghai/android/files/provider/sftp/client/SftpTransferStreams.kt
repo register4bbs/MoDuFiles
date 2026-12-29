@@ -27,12 +27,11 @@ internal const val SFTP_PACKET_DATA_LIMIT: Int = 32 * 1024
  *
  * Upstream keeps a single outstanding operation, so a copy pays one round trip per packet: measured
  * against the same server on the same network it reached 7.3 MB/s for downloads and 3.6 MB/s for
- * uploads, while a single-connection FTP ran at the link limit of 11 MB/s. 64 packets of 32 KiB is
- * about 2 MiB in flight, which covers the round trip on a loaded wireless link without needing a
- * second connection; it also stays below the SSH channel window, so the server is never asked to
- * queue more than the transport can carry.
+ * uploads, while a single-connection FTP ran at the link limit of 11 MB/s. 32 packets of 32 KiB is
+ * about 1 MiB in flight, which covers a wireless round trip without needing a second connection.
+ * This number was raised to 64 once and measured as slower on the target device, so it stays here.
  */
-internal const val SFTP_PENDING_PACKETS: Int = 64
+internal const val SFTP_PENDING_PACKETS: Int = 32
 
 /**
  * MoDuFiles: sequential read for a remote file with several read requests in flight on the same
