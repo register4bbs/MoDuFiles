@@ -15,7 +15,6 @@ import java8.nio.file.FileSystem
 import java8.nio.file.FileSystemAlreadyExistsException
 import java8.nio.file.FileSystemNotFoundException
 import java8.nio.file.LinkOption
-import java8.nio.file.NoSuchFileException
 import java8.nio.file.OpenOption
 import java8.nio.file.Path
 import java8.nio.file.ProviderMismatchException
@@ -38,23 +37,15 @@ import me.zhanghai.android.files.provider.common.toCopyOptions
 import me.zhanghai.android.files.provider.common.toLinkOptions
 import me.zhanghai.android.files.provider.common.toOpenOptions
 import me.zhanghai.android.files.provider.sftp.client.Authority
-import me.zhanghai.android.files.provider.common.RangeWritable
-import me.zhanghai.android.files.provider.common.ParallelRangeUpload
-import me.zhanghai.android.files.provider.sftp.client.SftpPipelining
-import me.zhanghai.android.files.provider.common.RangeReadable
-import me.zhanghai.android.files.provider.common.ParallelRangeDownload
 import me.zhanghai.android.files.provider.sftp.client.Client
 import me.zhanghai.android.files.provider.sftp.client.ClientException
 import me.zhanghai.android.files.provider.sftp.client.SecurityProviderHelper
 import me.zhanghai.android.files.util.enumSetOf
 import net.schmizz.sshj.sftp.OpenMode
 import java.io.IOException
-import java.io.OutputStream
-import java.io.InputStream
 import java.net.URI
 
-object SftpFileSystemProvider : FileSystemProvider(), PathObservableProvider, Searchable,
-    RangeReadable, RangeWritable {
+object SftpFileSystemProvider : FileSystemProvider(), PathObservableProvider, Searchable {
     private const val SCHEME = "sftp"
 
     private val HIDDEN_FILE_NAME_PREFIX = ".".toByteString()
@@ -131,95 +122,10 @@ object SftpFileSystemProvider : FileSystemProvider(), PathObservableProvider, Se
         throw UnsupportedOperationException()
     }
 
-    /**
-     * MoDuFiles: ranged read over an extra SSH channel, for the pget-style parallel download
-     * ([ParallelRangeDownload.newInputStream]).
-     */
-    @Throws(IOException::class)
-    override fun openRangeInputStream(file: Path, offset: Long, length: Long): InputStream {
-        file as? SftpPath ?: throw ProviderMismatchException(file.toString())
-        return try {
-            Client.openRangeInputStream(file, offset, length)
-        } catch (e: ClientException) {
-            throw e.toFileSystemException(file.toString())
-        }
-    }
 
-    /**
-     * MoDuFiles: sequential reads from an SFTP server keep several read requests in flight instead
-     * of one 32 KiB packet per round trip, which is what made downloads slow on a fast network.
-     */
-    @Throws(IOException::class)
-    override fun newInputStream(file: Path, vararg options: OpenOption): InputStream {
-        file as? SftpPath ?: throw ProviderMismatchException(file.toString())
-        val openOptions = options.toOpenOptions()
-        if (openOptions.write || openOptions.append || openOptions.truncateExisting) {
-            throw UnsupportedOperationException(openOptions.toString())
-        }
-        return try {
-            if (openOptions.create || openOptions.createNew) {
-                super.newInputStream(file, *options)
-            } else {
-                Client.openFileInputStream(file)
-            }
-        } catch (e: ClientException) {
-            throw e.toFileSystemException(file.toString())
-        }
-    }
 
-    /**
-     * MoDuFiles: one segment of a parallel upload, written over an extra channel of the pooled SSH
-     * connection (see [ParallelRangeUpload]).
-     */
-    @Throws(IOException::class)
-    override fun openRangeOutputStream(file: Path, offset: Long, length: Long): OutputStream {
-        file as? SftpPath ?: throw ProviderMismatchException(file.toString())
-        return try {
-            Client.openRangeOutputStream(file, offset, length)
-        } catch (e: ClientException) {
-            throw e.toFileSystemException(file.toString())
-        }
-    }
 
-    /**
-     * MoDuFiles: writes to an SFTP server are pipelined the same way reads are, so a copy no
-     * longer waits for the acknowledgement of every single write packet.
-     */
-    @Throws(IOException::class)
-    override fun newOutputStream(file: Path, vararg options: OpenOption): OutputStream {
-        file as? SftpPath ?: throw ProviderMismatchException(file.toString())
-        val openOptions = options.toOpenOptions()
-        if (!openOptions.write && !openOptions.append) {
-            throw UnsupportedOperationException(openOptions.toString())
-        }
-        if (openOptions.deleteOnClose || openOptions.sync || openOptions.dsync) {
-            return super.newOutputStream(file, *options)
-        }
-        // Appending starts writing at the current end of the file, everything else at the
-        // beginning. Truncation and exclusive creation keep their usual meaning, the flags are
-        // the same ones the byte channel path uses.
-        if (!SftpPipelining.writes) {
-            // MoDuFiles: an earlier pipelined write did not survive the server, so use the plain
-            // byte channel path from now on.
-            return super.newOutputStream(file, *options)
-        }
-        val startingOffset = if (openOptions.append) currentSize(file) else 0L
-        return try {
-            Client.openFileOutputStream(file, openOptions.toSftpFlags(), startingOffset)
-        } catch (e: ClientException) {
-            throw e.toFileSystemException(file.toString())
-        }
-    }
 
-    /** MoDuFiles: size of a remote file, or `0` if it does not exist yet. */
-    @Throws(IOException::class)
-    private fun currentSize(file: SftpPath): Long = try {
-        Client.lstat(file).size
-    } catch (e: NoSuchFileException) {
-        0L
-    } catch (e: ClientException) {
-        throw e.toFileSystemException(file.toString())
-    }
 
     @Throws(IOException::class)
     override fun newByteChannel(

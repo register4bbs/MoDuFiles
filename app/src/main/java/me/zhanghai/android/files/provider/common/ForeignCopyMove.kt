@@ -180,49 +180,8 @@ internal object ForeignCopyMove {
                         emptyArray()
                     }
                     var activePartPath = usingPart
-                    // MoDuFiles: a large local file going to a file system that accepts writes at
-                    // an offset is filled over several connections and verified afterwards
-                    // (the upload counterpart of the pget-style download below). Segmented writing
-                    // cannot be resumed from a prefix, so any failure throws the part file away and
-                    // the transfer continues sequentially.
-                    var parallelUploadDone = false
-                    if (activePartPath != null && resumeOffset == 0L &&
-                        source.provider !is RangeWritable
-                    ) {
-                        parallelUploadDone = try {
-                            ParallelRangeUpload.copy(
-                                source, activePartPath, sourceSize,
-                                copyOptions.progressIntervalMillis, copyOptions.progressListener
-                            )
-                        } catch (e: Throwable) {
-                            e.printStackTrace()
-                            try {
-                                activePartPath.deleteIfExists()
-                            } catch (e: IOException) {
-                                e.printStackTrace()
-                            } catch (e: UnsupportedOperationException) {
-                                e.printStackTrace()
-                            }
-                            false
-                        }
-                        if (parallelUploadDone) {
-                            movePartIntoPlace(activePartPath, target)
-                        }
-                    }
-                    if (!parallelUploadDone) {
-                    // MoDuFiles: when the source supports ranged reads and the file is large,
-                    // fetch it over several connections at once (modeled after lftp's pget). The
-                    // bytes still arrive strictly in order, so the part file below keeps holding a
-                    // contiguous prefix and the resume/progress/pause logic is untouched.
-                    val parallelInputStream = try {
-                        ParallelRangeDownload.newInputStream(source, resumeOffset, sourceSize)
-                    } catch (e: IOException) {
-                        e.printStackTrace()
-                        null
-                    }
-                    val sourceInputStream: InputStream =
-                        parallelInputStream ?: source.newInputStream(*openOptions)
-                    sourceInputStream.use { inputStream ->
+                    source.newInputStream(*openOptions).use { inputStream ->
+
                         // MoDuFiles: open the destination first, so that a destination which
                         // refuses the part-file protocol (no append and/or no rename, e.g. some
                         // WebDAV or SMB servers) can fall back to a plain overwrite before any
@@ -256,12 +215,9 @@ internal object ForeignCopyMove {
                             )
                         }
                         if (activePartPath != null) {
-                            // Position the source stream at the offset the part file ends at, and
-                            // count the already transferred bytes into the progress. A parallel
-                            // stream already starts there.
-                            if (parallelInputStream == null) {
-                                skipFully(inputStream, resumeOffset)
-                            }
+                            // Position the source stream at the offset the part file ends at,
+                            // count the already transferred bytes into the progress.
+                            skipFully(inputStream, resumeOffset)
                             copyOptions.progressListener?.invoke(resumeOffset)
                         } else {
                             // Either no part file was usable from the start or the fallback above
@@ -269,39 +225,17 @@ internal object ForeignCopyMove {
                             resumeOffset = 0L
                         }
                         var successful = false
-                        var mismatched = false
                         try {
-                            // MoDuFiles: overlapped copy, so that disk and network waits do not
-                            // add up (see copyToOverlapped).
-                            inputStream.copyToOverlapped(
+                            inputStream.copyTo(
                                 outputStream, copyOptions.progressIntervalMillis,
                                 copyOptions.progressListener
                             )
                             successful = true
-                        } catch (e: IOException) {
-                            // MoDuFiles: an untrusted transfer (a server that answered a ranged
-                            // request with data from another offset) leaves bytes that must not be
-                            // resumed from, so the part file has to go. Any failure of the parallel
-                            // read path also disables that path for this provider, so that the
-                            // automatic retry uses the sequential stream that is known to work.
-                            e.printStackTrace()
-                            if (e is UntrustedTransferException || parallelInputStream != null) {
-                                mismatched = mismatched || e is UntrustedTransferException
-                                ParallelRangeDownload.disable(source.provider)
-                            }
-                            throw e
-                        } finally {
+
                             try {
                                 outputStream.close()
                             } finally {
                                 if (!successful) {
-                                    if (mismatched && activePartPath != null) {
-                                        try {
-                                            activePartPath.deleteIfExists()
-                                        } catch (e: IOException) {
-                                            e.printStackTrace()
-                                        }
-                                    }
                                     if (activePartPath == null) {
                                         try {
                                             target.deleteIfExists()
@@ -321,7 +255,6 @@ internal object ForeignCopyMove {
                                 }
                             }
                         }
-                    }
                     }
                 }
             }

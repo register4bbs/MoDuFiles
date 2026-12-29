@@ -6,8 +6,6 @@
 package me.zhanghai.android.files.provider.ftp.client
 
 import java8.nio.file.Path as Java8Path
-import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
 import java.io.IOException
 import java.net.SocketException
 import java.io.InputStream
@@ -35,13 +33,6 @@ import org.apache.commons.net.ftp.FTPReply
 import org.apache.commons.net.ftp.FTPSClient
 
 object Client {
-    /**
-     * MoDuFiles: commons-net wraps the data streams in a buffer of this size. Note that this is
-     * *not* the socket buffer: the socket buffers stay untouched on purpose, because setting
-     * SO_RCVBUF/SO_SNDBUF switches off the kernel's auto-tuning, which is exactly what a wireless
-     * link with a varying round trip time needs (FileZilla likewise only ever sets what it must).
-     */
-    private const val FTP_TRANSFER_BUFFER_SIZE = 256 * 1024
 
     private val TIMESTAMP_FORMATTER =
         DateTimeFormatter.ofPattern("yyyyMMddHHmmss", Locale.ROOT)
@@ -101,9 +92,6 @@ object Client {
             // This has to be set before connect().
             controlEncoding = authority.encoding
             listHiddenFiles = true
-            // MoDuFiles: let the caller do the buffering (see FTP_TRANSFER_BUFFER_SIZE), so that
-            // data is not copied through two stacked buffers per transfer.
-            setBufferSize(0)
             // MoDuFiles change (modeled after MoDuFTP): fall back from PASV intranet addresses
             // to the control connection's peer address, and keep connections alive with TCP
             // keep-alive on every socket created by this factory.
@@ -359,45 +347,9 @@ object Client {
             releaseClient(authority, client)
             throw t
         }
-        // MoDuFiles: read ahead in large blocks instead of one small socket read per 8 KiB.
-        return BufferedInputStream(
-            CompletePendingCommandInputStream(inputStream, authority, client),
-            FTP_TRANSFER_BUFFER_SIZE
-        )
+        return CompletePendingCommandInputStream(inputStream, authority, client)
     }
 
-    /**
-     * MoDuFiles: starts a ranged read (`REST` before `RETR`) for the pget-style parallel download
-     * in [me.zhanghai.android.files.provider.common.ParallelRangeDownload].
-     *
-     * The segment runs over its own control connection from the pool, which is what makes several
-     * segments able to fill the pipe at the same time.
-     */
-    @Throws(IOException::class)
-    fun retrieveFileRange(path: Path, offset: Long, length: Long): InputStream {
-        val authority = path.authority
-        val client = acquireClient(authority)
-        val inputStream = try {
-            if (offset > 0L) {
-                // restart() clears this again while sending REST, so a pooled client can never
-                // replay an old restart point.
-                client.setRestartOffset(offset)
-            }
-            client.retrieveFileStream(path.remotePath)
-                ?: throw IOException("RETR failed: ${client.replyString}")
-        } catch (t: Throwable) {
-            try {
-                client.setRestartOffset(0L)
-            } catch (e: IOException) {
-                e.printStackTrace()
-            }
-            closeClient(client)
-            throw t
-        }
-        return RangedInputStream(
-            BufferedInputStream(inputStream, FTP_TRANSFER_BUFFER_SIZE), authority, client, length
-        )
-    }
 
     @Throws(IOException::class)
     fun listDirectory(path: Path): List<Path> {
@@ -473,20 +425,16 @@ object Client {
         LocalWatchService.onEntryModified(path as Java8Path)
     }
 
-    @Throws(IOException::class)
-    fun storeFile(path: Path): OutputStream =
-        storeFile(path, append = false)
-
     /**
-     * Streams [path] through a single data connection. MoDuFiles: [append] resumes an interrupted
-     * upload instead of restarting it, and both directions are buffered so that a copy loop feeds
-     * the socket in large blocks.
+     * MoDuFiles: streams the file through a single data connection. [append] continues an
+     * interrupted upload from the part file instead of restarting, which the resume support relies
+     * on; the buffering and completion handling are upstream's.
      */
     @Throws(IOException::class)
-    fun storeFile(path: Path, append: Boolean): OutputStream {
+    fun storeFile(path: Path, append: Boolean = false): OutputStream {
         val authority = path.authority
         val client = acquireClient(authority)
-        val stream = try {
+        val outputStream = try {
             val dataStream = if (append) {
                 client.appendFileStream(path.remotePath)
             } else {
@@ -497,11 +445,8 @@ object Client {
             releaseClient(authority, client)
             throw t
         }
-        return BufferedOutputStream(
-            NotifyEntryModifiedOutputStream(
-                CompletePendingCommandOutputStream(stream, authority, client), path as Java8Path
-            ),
-            FTP_TRANSFER_BUFFER_SIZE
+        return NotifyEntryModifiedOutputStream(
+            CompletePendingCommandOutputStream(outputStream, authority, client), path as Java8Path
         )
     }
 
@@ -532,64 +477,6 @@ object Client {
         }
     }
 
-    /**
-     * MoDuFiles: finishes a ranged read. A segment that arrived completely is wrapped up with
-     * `QUIT`-free command completion and its control connection goes back to the pool; anything
-     * shorter means the connection state is unknown, so it is aborted and discarded instead.
-     */
-    private class RangedInputStream(
-        inputStream: InputStream,
-        private val authority: Authority,
-        private val client: FTPClient,
-        private val length: Long
-    ) : DelegateInputStream(inputStream) {
-        private var readTotal: Long = 0L
-        private var closed: Boolean = false
-
-        @Throws(IOException::class)
-        override fun read(): Int = super.read().also { if (it >= 0) {
-            ++readTotal
-        } }
-
-        @Throws(IOException::class)
-        override fun read(buffer: ByteArray, off: Int, len: Int): Int =
-            super.read(buffer, off, len).also { if (it > 0) {
-                readTotal += it.toLong()
-            } }
-
-        @Throws(IOException::class)
-        override fun close() {
-            // Closing twice would hand the same control connection back to the pool twice.
-            synchronized(this) {
-                if (closed) {
-                    return
-                }
-                closed = true
-            }
-            try {
-                super.close()
-            } catch (e: IOException) {
-                e.printStackTrace()
-            }
-            var pooled = false
-            try {
-                if (readTotal >= length && client.completePendingCommand()) {
-                    releaseClient(authority, client)
-                    pooled = true
-                }
-            } catch (e: IOException) {
-                e.printStackTrace()
-            }
-            if (!pooled) {
-                try {
-                    client.abort()
-                } catch (e: IOException) {
-                    e.printStackTrace()
-                }
-                closeClient(client)
-            }
-        }
-    }
 
     private class CompletePendingCommandOutputStream(
         outputStream: OutputStream,

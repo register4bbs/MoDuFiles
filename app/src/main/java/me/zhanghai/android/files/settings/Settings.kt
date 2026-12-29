@@ -189,32 +189,6 @@ object Settings {
             OpenApkDefaultAction::class.java
         )
 
-    /**
-     * MoDuFiles: split the download of a single large file over several connections, like lftp's
-     * `pget`. One TCP stream over wireless is bounded by its bandwidth-delay product and by loss,
-     * which no buffer size can lift; separate streams each get their own kernel buffers. Turn this
-     * off if the server or the network should not be loaded, or if a server misbehaves (a server
-     * that answers ranged reads incorrectly is detected and disabled automatically anyway).
-     */
-    /**
-     * MoDuFiles: upload a single large file to an SFTP server over several connections (see
-     * [me.zhanghai.android.files.provider.common.ParallelRangeUpload]). Unlike FTP, SFTP carries
-     * the offset inside every write request, so no restart-before-store handshake has to be trusted.
-     * The result is verified (size plus a sample compare) and a server that does not cooperate is
-     * remembered and retried sequentially.
-     */
-    val PARALLEL_UPLOAD_ENABLED: SettingLiveData<Boolean> =
-        BooleanSettingLiveData(
-            R.string.pref_key_parallel_upload_enabled,
-            R.bool.pref_default_value_parallel_upload_enabled
-        )
-
-    val PARALLEL_DOWNLOAD_ENABLED: SettingLiveData<Boolean> =
-        BooleanSettingLiveData(
-            R.string.pref_key_parallel_download_enabled,
-            R.bool.pref_default_value_parallel_download_enabled
-        )
-
     val IP_MODE: SettingLiveData<IpMode> =
         EnumSettingLiveData(
             R.string.pref_key_ip_mode,

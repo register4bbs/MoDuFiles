@@ -44,7 +44,6 @@ import me.zhanghai.android.files.provider.common.toCopyOptions
 import me.zhanghai.android.files.provider.common.toLinkOptions
 import me.zhanghai.android.files.provider.common.toOpenOptions
 import me.zhanghai.android.files.provider.webdav.client.Authority
-import me.zhanghai.android.files.provider.common.RangeReadable
 import me.zhanghai.android.files.provider.webdav.client.Client
 import me.zhanghai.android.files.provider.webdav.client.Protocol
 import me.zhanghai.android.files.provider.webdav.client.isSymbolicLink
@@ -53,7 +52,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.URI
 
-object WebDavFileSystemProvider : FileSystemProvider(), PathObservableProvider, Searchable, RangeReadable {
+object WebDavFileSystemProvider : FileSystemProvider(), PathObservableProvider, Searchable {
     private val HIDDEN_FILE_NAME_PREFIX = ".".toByteString()
 
     private val fileSystems = mutableMapOf<Authority, WebDavFileSystem>()
@@ -158,19 +157,6 @@ object WebDavFileSystemProvider : FileSystemProvider(), PathObservableProvider, 
         }
     }
 
-    /**
-     * MoDuFiles: ranged read for the pget-style parallel download. A server without range support
-     * throws, and [ParallelRangeDownload] then keeps using the sequential stream.
-     */
-    @Throws(IOException::class)
-    override fun openRangeInputStream(file: Path, offset: Long, length: Long): InputStream {
-        file as? WebDavPath ?: throw ProviderMismatchException(file.toString())
-        return try {
-            Client.getRange(file, offset, length)
-        } catch (e: DavException) {
-            throw e.toFileSystemException(file.toString())
-        }
-    }
 
     @Throws(IOException::class)
     override fun newOutputStream(file: Path, vararg options: OpenOption): OutputStream {

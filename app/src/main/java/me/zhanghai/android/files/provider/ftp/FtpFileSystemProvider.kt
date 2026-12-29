@@ -47,15 +47,12 @@ import me.zhanghai.android.files.provider.ftp.client.Authority
 import me.zhanghai.android.files.provider.ftp.client.Client
 import me.zhanghai.android.files.provider.ftp.client.Mode
 import me.zhanghai.android.files.provider.ftp.client.Protocol
-import me.zhanghai.android.files.provider.common.RangeReadable
-import me.zhanghai.android.files.provider.common.ParallelRangeDownload
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.URI
 
-object FtpFileSystemProvider : FileSystemProvider(), PathObservableProvider, Searchable,
-    RangeReadable {
+object FtpFileSystemProvider : FileSystemProvider(), PathObservableProvider, Searchable {
     private val HIDDEN_FILE_NAME_PREFIX = ".".toByteString()
 
     private val fileSystems = mutableMapOf<Authority, FtpFileSystem>()
@@ -166,19 +163,6 @@ object FtpFileSystemProvider : FileSystemProvider(), PathObservableProvider, Sea
         }
     }
 
-    /**
-     * MoDuFiles: ranged read used by the pget-style parallel download
-     * ([ParallelRangeDownload.newInputStream]).
-     */
-    @Throws(IOException::class)
-    override fun openRangeInputStream(file: Path, offset: Long, length: Long): InputStream {
-        file as? FtpPath ?: throw ProviderMismatchException(file.toString())
-        return try {
-            Client.retrieveFileRange(file, offset, length)
-        } catch (e: IOException) {
-            throw e.toFileSystemExceptionForFtp(file.toString())
-        }
-    }
 
     @Throws(IOException::class)
     override fun newOutputStream(file: Path, vararg options: OpenOption): OutputStream {
