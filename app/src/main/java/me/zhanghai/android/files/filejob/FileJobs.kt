@@ -570,7 +570,6 @@ private class TransferInfo(scanInfo: ScanInfo, val target: Path?) {
      * Rewinds the transferred byte count before an automatic retry, so that re-transferring the
      * file from the beginning is not counted twice.
      */
-     */
     fun resetTransferredSize(size: Long) {
         transferredSize = size
     }
