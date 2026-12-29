@@ -544,6 +544,7 @@ object Client {
         private val length: Long
     ) : DelegateInputStream(inputStream) {
         private var readTotal: Long = 0L
+        private var closed: Boolean = false
 
         @Throws(IOException::class)
         override fun read(): Int = super.read().also { if (it >= 0) {
@@ -558,6 +559,13 @@ object Client {
 
         @Throws(IOException::class)
         override fun close() {
+            // Closing twice would hand the same control connection back to the pool twice.
+            synchronized(this) {
+                if (closed) {
+                    return
+                }
+                closed = true
+            }
             try {
                 super.close()
             } catch (e: IOException) {

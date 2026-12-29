@@ -10,23 +10,26 @@ import me.zhanghai.android.files.util.valueCompat
 import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
-import java.io.OutputStream
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import java8.nio.file.Path
 
 /**
  * MoDuFiles: uploads one large local file to a remote file system that accepts writes at an offset
- * (SFTP), over several connections. The counterpart to [ParallelRangeDownload] for the other
- * direction, built the same way: each segment owns one range and one connection, and the whole
- * attempt is checked afterwards.
+ * (SFTP) over several connections. It is the upload counterpart of [ParallelRangeDownload].
  *
- * Why the target of a parallel upload is always a fresh file: with segmented writing a failure
- * leaves holes, so the result cannot be resumed as a contiguous prefix the way a sequential
- * [ForeignCopyMove] part file can. This class is therefore only used to fill a file from byte 0, and
- * any failure means the caller throws the target away and retries sequentially.
+ * Only protocols that carry the offset inside the write request are supported. FTP is deliberately
+ * left out: `REST` before `STOR` is implemented inconsistently, and a server that ignores it
+ * truncates or overwrites from the start instead of seeking, which could destroy an existing file.
+ * lftp does not offer parallel uploads for the same reason.
+ *
+ * Segmented writing cannot leave holes behind and still be resumable, so this is only ever used to
+ * fill a file from byte zero and any failure means the caller throws the partial result away and
+ * retries sequentially.
  */
 object ParallelRangeUpload {
     /** Local read granularity per segment. */
@@ -43,14 +46,20 @@ object ParallelRangeUpload {
     /** Two samples are enough to notice a server that ignored the write offset. */
     private const val VERIFY_BYTES: Int = 4096
 
+    /** How often the calling thread checks on the segments, to report progress. */
+    private const val POLL_MILLIS: Long = 500L
+
+    private const val SKIP_BUFFER_SIZE: Int = 64 * 1024
+
+    /** Providers that were caught placing data at the wrong offset. */
     private val disabledProviders: MutableSet<Any> =
         Collections.newSetFromMap(mutableMapOf<Any, Boolean>())
 
     /**
-     * Copies [size] bytes of [source] starting at 0 into [target] in parallel.
+     * Copies [size] bytes of [source] into [target] in parallel, from offset zero.
      *
-     * @return `false` if this file system or size is not suited, so that the caller can fall back
-     * to a sequential transfer
+     * @return `false` when this file system, size or setting is not suited, so that the caller can
+     * fall back to a sequential transfer
      * @throws UntrustedTransferException if the server did not put the pieces where they belong
      */
     @Throws(IOException::class)
@@ -85,29 +94,48 @@ object ParallelRangeUpload {
         val segmentSize = size / segments
         val executor = Executors.newFixedThreadPool(segments)
         val error = AtomicReference<IOException?>()
-        val progress = TransferProgress(size, progressIntervalMillis, progressListener)
+        // The workers only count bytes. Progress is reported from the calling thread, because the
+        // file job's counters and notification code assumes a single thread, as the sequential
+        // path does.
+        val copied = AtomicLong(0L)
         val latch = CountDownLatch(segments)
-        // The thread that started the transfer owns the pause gate and the interruption, so hand
-        // both to the workers.
+        // The calling thread owns the pause gate and the interruption, so hand both to the workers.
         val callerThread = Thread.currentThread()
+        var reported = 0L
         try {
             for (index in 0 until segments) {
                 val start = index * segmentSize
                 val end = if (index == segments - 1) size else start + segmentSize
                 executor.execute {
                     try {
-                        copySegment(source, target, writable, start, end, progress, callerThread)
+                        copySegment(source, target, writable, start, end, copied, callerThread)
                     } catch (e: Throwable) {
-                        // OutOfMemoryError and friends must still release the latch, otherwise the
-                        // caller waits forever with no way to notice.
-                        e.printStackTrace()
-                        error.compareAndSet(null, if (e is IOException) e else IOException(e.toString()))
+                        // OutOfMemoryError included: the latch must always be released, otherwise
+                        // the caller waits forever.
+                        if (e is Error) {
+                            e.printStackTrace()
+                        }
+                        val failure = if (e is IOException) e else IOException(e.toString())
+                        error.compareAndSet(null, failure)
                     } finally {
                         latch.countDown()
                     }
                 }
             }
-            latch.await()
+            var lastReportMillis = System.currentTimeMillis()
+            while (!latch.await(POLL_MILLIS, TimeUnit.MILLISECONDS)) {
+                val now = System.currentTimeMillis()
+                if (progressListener != null && progressIntervalMillis > 0L &&
+                    now >= lastReportMillis + progressIntervalMillis
+                ) {
+                    val total = copied.get()
+                    if (total > reported) {
+                        progressListener(total - reported)
+                        reported = total
+                    }
+                    lastReportMillis = now
+                }
+            }
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
             throw InterruptedIOException()
@@ -116,7 +144,12 @@ object ParallelRangeUpload {
         }
         error.get()?.let { throw it }
         verify(source, target, writable, provider, size)
-        progress.finish()
+        if (progressListener != null) {
+            val total = copied.get()
+            if (total > reported) {
+                progressListener(total - reported)
+            }
+        }
         return true
     }
 
@@ -127,7 +160,7 @@ object ParallelRangeUpload {
         writable: RangeWritable,
         start: Long,
         end: Long,
-        progress: TransferProgress,
+        copied: AtomicLong,
         callerThread: Thread
     ) {
         source.newInputStream().use { input ->
@@ -149,7 +182,7 @@ object ParallelRangeUpload {
                     val length = minOf(read.toLong(), total - written).toInt()
                     output.write(buffer, 0, length)
                     written += length.toLong()
-                    progress.add(length.toLong())
+                    copied.addAndGet(length.toLong())
                 }
             }
         }
@@ -158,7 +191,7 @@ object ParallelRangeUpload {
     @Throws(IOException::class)
     private fun skipFully(input: InputStream, count: Long) {
         var remaining = count
-        val buffer = ByteArray(FOREIGN_SKIP_BUFFER_SIZE)
+        val buffer = ByteArray(SKIP_BUFFER_SIZE)
         while (remaining > 0) {
             val skipped = try {
                 input.skip(remaining)
@@ -177,7 +210,7 @@ object ParallelRangeUpload {
         }
     }
 
-    /** The file must have the right size, and the pieces must be at the right offsets. */
+    /** The remote file must have the right size, and its pieces must be at the right offsets. */
     @Throws(IOException::class)
     private fun verify(
         source: Path,
@@ -189,6 +222,7 @@ object ParallelRangeUpload {
         val actual = try {
             target.size()
         } catch (e: IOException) {
+            // Cannot check; report no failure over that alone.
             e.printStackTrace()
             return
         }
@@ -196,12 +230,15 @@ object ParallelRangeUpload {
             disabledProviders += provider
             throw UntrustedTransferException("Remote file holds $actual of $size bytes")
         }
-        val samples = listOf(size / 3, size * 2 / 3, size - VERIFY_BYTES)
-            .map { it.coerceIn(0L, (size - VERIFY_BYTES).coerceAtLeast(0L)) }
+        val samples = listOf(size / 3, size * 2 / 3, (size - VERIFY_BYTES).coerceAtLeast(0L))
+            .map { it.coerceAtMost((size - VERIFY_BYTES).coerceAtLeast(0L)) }
             .distinct()
         val sourceBytes = ByteArray(VERIFY_BYTES)
         val targetBytes = ByteArray(VERIFY_BYTES)
         for (offset in samples) {
+            if (offset == 0L) {
+                continue
+            }
             try {
                 source.newInputStream().use { input ->
                     skipFully(input, offset)
@@ -210,17 +247,14 @@ object ParallelRangeUpload {
                 writable.openRangeInputStream(target, offset, VERIFY_BYTES.toLong())
                     .use { input -> readFully(input, targetBytes) }
             } catch (e: IOException) {
-                // Cannot check, but the size already matched.
+                // The size already matched; treat an unreadable sample as inconclusive.
                 e.printStackTrace()
                 return
-            }
-            if (offset == 0L) {
-                continue
             }
             if (!sourceBytes.contentEquals(targetBytes)) {
                 disabledProviders += provider
                 throw UntrustedTransferException(
-                    "Written data at $offset did not match the source"
+                    "Data at $offset does not match the source"
                 )
             }
         }
@@ -235,46 +269,6 @@ object ParallelRangeUpload {
                 throw IOException("Unexpected end of data")
             }
             total += read
-        }
-    }
-
-    private const val FOREIGN_SKIP_BUFFER_SIZE = 64 * 1024
-
-    /**
-     * MoDuFiles: feeds the job level progress from several segments. The listeners of the
-     * sequential path receive increments, so that is what this reports as well.
-     */
-    internal class TransferProgress(
-        private val size: Long,
-        private val intervalMillis: Long,
-        private val listener: ((Long) -> Unit)?
-    ) {
-        private var total: Long = 0L
-        private var reported: Long = 0L
-        private var lastMillis: Long = System.currentTimeMillis()
-
-        @Synchronized
-        fun add(count: Long) {
-            total += count
-            val listener = this.listener ?: return
-            if (intervalMillis <= 0L) {
-                return
-            }
-            val now = System.currentTimeMillis()
-            if (now >= lastMillis + intervalMillis) {
-                listener(total - reported)
-                reported = total
-                lastMillis = now
-            }
-        }
-
-        @Synchronized
-        fun finish() {
-            val listener = this.listener ?: return
-            if (total > reported) {
-                listener(total - reported)
-                reported = total
-            }
         }
     }
 }
