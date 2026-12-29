@@ -6,6 +6,7 @@
 package me.zhanghai.android.files.provider.sftp.client
 
 import java8.nio.channels.SeekableByteChannel
+import me.zhanghai.android.files.provider.common.DelegateOutputStream
 import me.zhanghai.android.files.provider.common.LocalWatchService
 import me.zhanghai.android.files.provider.common.NotifyEntryModifiedSeekableByteChannel
 import me.zhanghai.android.files.util.AddressResolver
@@ -25,6 +26,8 @@ import net.schmizz.sshj.sftp.SFTPException
 import net.schmizz.sshj.transport.TransportException
 import net.schmizz.sshj.userauth.UserAuthException
 import java.io.IOException
+import java.io.OutputStream
+import java.io.InputStream
 import java.util.Collections
 import java.util.WeakHashMap
 import java8.nio.file.Path as Java8Path
@@ -98,6 +101,52 @@ object Client {
     }
 
 
+
+    /**
+     * MoDuFiles: opens a remote file for a sequential read with several packets in flight on this
+     * one connection (see [ReadAheadInputStream]).
+     */
+    @Throws(ClientException::class)
+    fun openFileInputStream(path: Path): InputStream {
+        val file = open(path, enumSetOf(OpenMode.READ), FileAttributes.EMPTY)
+        return try {
+            val stream = ReadAheadInputStream(file)
+            stream.size = try {
+                file.length()
+            } catch (e: IOException) {
+                Long.MAX_VALUE
+            }
+            stream
+        } catch (e: IOException) {
+            file.closeSafe()
+            throw ClientException(e)
+        }
+    }
+
+    /**
+     * MoDuFiles: opens a remote file for a sequential write with several packets in flight on this
+     * one connection (see [PipelinedOutputStream]). [startingOffset] is the size of the part file
+     * when an interrupted upload resumes.
+     */
+    @Throws(ClientException::class)
+    fun openFileOutputStream(path: Path, flags: Set<OpenMode>, startingOffset: Long): OutputStream =
+        try {
+            val stream = PipelinedOutputStream(open(path, flags, FileAttributes.EMPTY), startingOffset)
+            // The byte channel path reports modifications through NotifyEntryModifiedSeekableByteChannel;
+            // do the equivalent here so an open directory still refreshes after a write.
+            object : DelegateOutputStream(stream) {
+                @Throws(IOException::class)
+                override fun close() {
+                    try {
+                        super.close()
+                    } finally {
+                        LocalWatchService.onEntryModified(path as Java8Path)
+                    }
+                }
+            }
+        } catch (e: IOException) {
+            throw ClientException(e)
+        }
 
     @Throws(ClientException::class)
     fun readlink(path: Path): String {

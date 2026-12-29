@@ -61,11 +61,19 @@ class FileByteChannel(
     @Throws(IOException::class)
     override fun onWrite(position: Long, source: ByteBuffer) {
         // I don't think we are using native or read-only ByteBuffer, so just call array() here.
+        //
+        // MoDuFiles: split at one packet of data. Upstream hands the whole buffer to a single
+        // SSH_FXP_WRITE, and OpenSSH's sftp-server refuses a payload above its fixed size buffer.
+        val array = source.array()
+        val base = source.arrayOffset() + source.position()
+        val total = source.remaining()
         try {
-            file.write(
-                position, source.array(), source.arrayOffset() + source.position(),
-                source.remaining()
-            )
+            var done = 0
+            while (done < total) {
+                val length = minOf(total - done, SFTP_PACKET_DATA_LIMIT)
+                file.write(position + done.toLong(), array, base + done, length)
+                done += length
+            }
         } catch (e: IOException) {
             throw e.maybeToSpecificException()
         }

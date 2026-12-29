@@ -15,6 +15,7 @@ import java8.nio.file.FileSystem
 import java8.nio.file.FileSystemAlreadyExistsException
 import java8.nio.file.FileSystemNotFoundException
 import java8.nio.file.LinkOption
+import java8.nio.file.NoSuchFileException
 import java8.nio.file.OpenOption
 import java8.nio.file.Path
 import java8.nio.file.ProviderMismatchException
@@ -43,6 +44,8 @@ import me.zhanghai.android.files.provider.sftp.client.SecurityProviderHelper
 import me.zhanghai.android.files.util.enumSetOf
 import net.schmizz.sshj.sftp.OpenMode
 import java.io.IOException
+import java.io.OutputStream
+import java.io.InputStream
 import java.net.URI
 
 object SftpFileSystemProvider : FileSystemProvider(), PathObservableProvider, Searchable {
@@ -126,6 +129,62 @@ object SftpFileSystemProvider : FileSystemProvider(), PathObservableProvider, Se
 
 
 
+
+    /**
+     * MoDuFiles: a plain sequential read keeps several SFTP packets in flight on the same
+     * connection instead of paying one round trip per 32 KiB packet (upstream behaviour, measured
+     * at 7.3 MB/s where the link allows 11 MB/s).
+     */
+    @Throws(IOException::class)
+    override fun newInputStream(file: Path, vararg options: OpenOption): InputStream {
+        file as? SftpPath ?: throw ProviderMismatchException(file.toString())
+        val openOptions = options.toOpenOptions()
+        if (openOptions.write || openOptions.append || openOptions.truncateExisting
+            || openOptions.create || openOptions.createNew) {
+            return super.newInputStream(file, *options)
+        }
+        return try {
+            Client.openFileInputStream(file)
+        } catch (e: ClientException) {
+            throw e.toFileSystemException(file.toString())
+        }
+    }
+
+    /**
+     * MoDuFiles: writes are pipelined the same way. Every packet is capped at one packet of data
+     * (a larger SSH_FXP_WRITE is refused by OpenSSH's sftp-server), and the resulting remote size is
+     * checked when the stream closes, so a refused write cannot quietly produce a short file.
+     */
+    @Throws(IOException::class)
+    override fun newOutputStream(file: Path, vararg options: OpenOption): OutputStream {
+        file as? SftpPath ?: throw ProviderMismatchException(file.toString())
+        val openOptions = options.toOpenOptions()
+        if (!openOptions.write && !openOptions.append) {
+            throw UnsupportedOperationException(openOptions.toString())
+        }
+        if (openOptions.deleteOnClose || openOptions.sync || openOptions.dsync) {
+            return super.newOutputStream(file, *options)
+        }
+        // Appending continues at the current end of the file; everything else starts from the
+        // beginning, with CREATE_NEW and TRUNCATE_EXISTING keeping their usual meaning through the
+        // same flags the byte channel path uses.
+        val startingOffset = if (openOptions.append) currentSize(file) else 0L
+        return try {
+            Client.openFileOutputStream(file, openOptions.toSftpFlags(), startingOffset)
+        } catch (e: ClientException) {
+            throw e.toFileSystemException(file.toString())
+        }
+    }
+
+    /** MoDuFiles: size of a remote file, or 0 when it does not exist yet. */
+    @Throws(IOException::class)
+    private fun currentSize(file: SftpPath): Long = try {
+        Client.lstat(file).size
+    } catch (e: NoSuchFileException) {
+        0L
+    } catch (e: ClientException) {
+        throw e.toFileSystemException(file.toString())
+    }
 
     @Throws(IOException::class)
     override fun newByteChannel(
