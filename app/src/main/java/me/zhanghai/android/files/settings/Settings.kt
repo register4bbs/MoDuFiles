@@ -189,6 +189,19 @@ object Settings {
             OpenApkDefaultAction::class.java
         )
 
+    /**
+     * MoDuFiles: split the download of a single large file over several connections, like lftp's
+     * `pget`. One TCP stream over wireless is bounded by its bandwidth-delay product and by loss,
+     * which no buffer size can lift; separate streams each get their own kernel buffers. Turn this
+     * off if the server or the network should not be loaded, or if a server misbehaves (a server
+     * that answers ranged reads incorrectly is detected and disabled automatically anyway).
+     */
+    val PARALLEL_DOWNLOAD_ENABLED: SettingLiveData<Boolean> =
+        BooleanSettingLiveData(
+            R.string.pref_key_parallel_download_enabled,
+            R.bool.pref_default_value_parallel_download_enabled
+        )
+
     val IP_MODE: SettingLiveData<IpMode> =
         EnumSettingLiveData(
             R.string.pref_key_ip_mode,

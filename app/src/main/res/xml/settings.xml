@@ -112,6 +112,13 @@
             android:entryValues="@array/pref_entry_values_ip_mode"
             app:useSimpleSummaryProvider="true" />
 
+        <!-- MoDuFiles: parallel download of a single large file (modeled after lftp's pget). -->
+        <SwitchPreferenceCompat
+            android:key="@string/pref_key_parallel_download_enabled"
+            android:title="@string/settings_parallel_download_title"
+            android:summary="@string/settings_parallel_download_summary"
+            android:defaultValue="@bool/pref_default_value_parallel_download_enabled" />
+
         <SwitchPreferenceCompat
             android:key="@string/pref_key_show_pdf_thumbnail_pre_28"
             android:title="@string/settings_show_pdf_thumbnail_pre_28_title"

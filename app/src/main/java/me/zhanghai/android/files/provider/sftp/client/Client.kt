@@ -14,6 +14,9 @@ import me.zhanghai.android.files.util.closeSafe
 import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.SSHClient
 import net.schmizz.keepalive.KeepAliveProvider
+import me.zhanghai.android.files.provider.common.DelegateInputStream
+import java.io.BufferedInputStream
+import net.schmizz.sshj.sftp.RemoteFileAccessor
 import net.schmizz.sshj.sftp.FileAttributes
 import net.schmizz.sshj.sftp.FileMode
 import net.schmizz.sshj.sftp.OpenMode
@@ -36,6 +39,13 @@ object Client {
     lateinit var authenticator: Authenticator
 
     private val clients = mutableMapOf<Authority, SFTPClient>()
+
+    /**
+     * MoDuFiles: the SSH connection behind each pooled SFTP client, so that a parallel download can
+     * open an extra channel on the same connection instead of a second TCP connection (the way
+     * FileZilla multiplexes its sftp clients). Guarded by `clients`.
+     */
+    private val sshClients = mutableMapOf<Authority, SSHClient>()
 
     private val directoryFileAttributesCache =
         Collections.synchronizedMap(WeakHashMap<Path, FileAttributes>())
@@ -263,6 +273,7 @@ object Client {
                 } else {
                     client.closeSafe()
                     clients -= authority
+                    sshClients.remove(authority)?.closeSafe()
                 }
             }
             val authentication = authenticator.getAuthentication(authority)
@@ -300,6 +311,7 @@ object Client {
             }
             client = sshClient.newSFTPClient()
             clients[authority] = client
+            sshClients[authority] = sshClient
             me.zhanghai.android.files.storage.ServerConnections.notifyChanged()
             return client
         }
@@ -375,8 +387,53 @@ object Client {
 
     /** Disconnects and drops the client for [authority]. */
     fun disconnectAll(authority: Authority) {
-        val client = synchronized(clients) { clients.remove(authority) }
+        val client = synchronized(clients) {
+            sshClients.remove(authority)?.closeSafe()
+            clients.remove(authority)
+        }
         client?.closeSafe()
+    }
+
+    /**
+     * MoDuFiles: opens a ranged read for the pget-style parallel download
+     * ([me.zhanghai.android.files.provider.common.ParallelRangeDownload]) over an extra channel of
+     * the existing SSH connection, limited to [length] bytes after [offset].
+     */
+    @Throws(ClientException::class)
+    fun openRangeInputStream(path: Path, offset: Long, length: Long): InputStream {
+        val authority = path.authority
+        getClient(authority)
+        val sshClient = synchronized(clients) { sshClients[authority] }
+            ?: throw ClientException("No SSH connection for $authority")
+        val client = try {
+            sshClient.newSFTPClient()
+        } catch (e: IOException) {
+            throw ClientException(e)
+        }
+        var file: RemoteFile? = null
+        return try {
+            file = client.open(path.remotePath, enumSetOf(OpenMode.READ))
+            val stream = RemoteFileAccessor.newReadAheadInputStream(
+                file, READ_AHEAD_REQUESTS, offset, length
+            )
+            val openedFile = file
+            file = null
+            object : DelegateInputStream(BufferedInputStream(stream, TRANSFER_BUFFER_SIZE)) {
+                @Throws(IOException::class)
+                override fun close() {
+                    try {
+                        super.close()
+                    } finally {
+                        openedFile.closeSafe()
+                        client.closeSafe()
+                    }
+                }
+            }
+        } catch (e: IOException) {
+            file?.closeSafe()
+            client.closeSafe()
+            throw ClientException(e)
+        }
     }
 
     interface Path {

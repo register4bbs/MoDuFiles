@@ -35,6 +35,18 @@ public class RemoteFileAccessor {
     }
 
     /**
+     * MoDuFiles: a read-ahead stream limited to {@code readAheadLength} bytes starting at
+     * {@code fileOffset}, which keeps a segment of a parallel download inside its own range.
+     */
+    @NonNull
+    public static InputStream newReadAheadInputStream(@NonNull RemoteFile file,
+                                                      int maxUnconfirmedReads, long fileOffset,
+                                                      long readAheadLength) {
+        return file.new ReadAheadRemoteFileInputStream(maxUnconfirmedReads, fileOffset,
+                readAheadLength);
+    }
+
+    /**
      * MoDuFiles: an output stream that keeps {@code maxUnconfirmedWrites} write requests in flight,
      * starting at {@code startingOffset} (used to append after a resumed part file).
      */

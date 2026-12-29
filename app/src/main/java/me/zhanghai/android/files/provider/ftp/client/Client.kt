@@ -35,11 +35,13 @@ import org.apache.commons.net.ftp.FTPReply
 import org.apache.commons.net.ftp.FTPSClient
 
 object Client {
-    /** Socket buffer size for FTP control and data connections (MoDuFiles). */
-    private const val FTP_SOCKET_BUFFER_SIZE = 1024 * 1024
-
-    /** Stream buffer used while streaming a whole file (MoDuFiles). */
-    private const val FTP_TRANSFER_BUFFER_SIZE = 128 * 1024
+    /**
+     * MoDuFiles: commons-net wraps the data streams in a buffer of this size. Note that this is
+     * *not* the socket buffer: the socket buffers stay untouched on purpose, because setting
+     * SO_RCVBUF/SO_SNDBUF switches off the kernel's auto-tuning, which is exactly what a wireless
+     * link with a varying round trip time needs (FileZilla likewise only ever sets what it must).
+     */
+    private const val FTP_TRANSFER_BUFFER_SIZE = 256 * 1024
 
     private val TIMESTAMP_FORMATTER =
         DateTimeFormatter.ofPattern("yyyyMMddHHmmss", Locale.ROOT)
@@ -99,18 +101,16 @@ object Client {
             // This has to be set before connect().
             controlEncoding = authority.encoding
             listHiddenFiles = true
-            // MoDuFiles: enlarge the control/data socket buffers and disable Nagle, otherwise a
-            // transfer crawls along in 8 KiB pieces even on a local area network.
-            // setBufferSize has to be called before connecting to affect the data connections.
-            setBufferSize(FTP_SOCKET_BUFFER_SIZE)
+            // MoDuFiles: let the caller do the buffering (see FTP_TRANSFER_BUFFER_SIZE), so that
+            // data is not copied through two stacked buffers per transfer.
+            setBufferSize(0)
             // MoDuFiles change (modeled after MoDuFTP): fall back from PASV intranet addresses
             // to the control connection's peer address, and keep connections alive with TCP
             // keep-alive on every socket created by this factory.
             setSocketFactory(socketFactory)
             connect(remoteAddress, authority.port)
             socketFactory.controlPeerAddress = remoteAddress
-            // MoDuFiles: small delayed packets stall bulk transfers, so disable Nagle on the
-            // control connection (the data connections inherit the enlarged socket buffer).
+            // MoDuFiles: small delayed packets stall bulk transfers, so disable Nagle.
             try {
                 setTcpNoDelay(true)
             } catch (e: SocketException) {
@@ -366,6 +366,39 @@ object Client {
         )
     }
 
+    /**
+     * MoDuFiles: starts a ranged read (`REST` before `RETR`) for the pget-style parallel download
+     * in [me.zhanghai.android.files.provider.common.ParallelRangeDownload].
+     *
+     * The segment runs over its own control connection from the pool, which is what makes several
+     * segments able to fill the pipe at the same time.
+     */
+    @Throws(IOException::class)
+    fun retrieveFileRange(path: Path, offset: Long, length: Long): InputStream {
+        val authority = path.authority
+        val client = acquireClient(authority)
+        val inputStream = try {
+            if (offset > 0L) {
+                // restart() clears this again while sending REST, so a pooled client can never
+                // replay an old restart point.
+                client.setRestartOffset(offset)
+            }
+            client.retrieveFileStream(path.remotePath)
+                ?: throw IOException("RETR failed: ${client.replyString}")
+        } catch (t: Throwable) {
+            try {
+                client.setRestartOffset(0L)
+            } catch (e: IOException) {
+                e.printStackTrace()
+            }
+            closeClient(client)
+            throw t
+        }
+        return RangedInputStream(
+            BufferedInputStream(inputStream, FTP_TRANSFER_BUFFER_SIZE), authority, client, length
+        )
+    }
+
     @Throws(IOException::class)
     fun listDirectory(path: Path): List<Path> {
         useClient(path.authority) { client ->
@@ -495,6 +528,57 @@ object Client {
                 }
             } finally {
                 releaseClient(authority, client)
+            }
+        }
+    }
+
+    /**
+     * MoDuFiles: finishes a ranged read. A segment that arrived completely is wrapped up with
+     * `QUIT`-free command completion and its control connection goes back to the pool; anything
+     * shorter means the connection state is unknown, so it is aborted and discarded instead.
+     */
+    private class RangedInputStream(
+        inputStream: InputStream,
+        private val authority: Authority,
+        private val client: FTPClient,
+        private val length: Long
+    ) : DelegateInputStream(inputStream) {
+        private var readTotal: Long = 0L
+
+        @Throws(IOException::class)
+        override fun read(): Int = super.read().also { if (it >= 0) {
+            ++readTotal
+        } }
+
+        @Throws(IOException::class)
+        override fun read(buffer: ByteArray, off: Int, len: Int): Int =
+            super.read(buffer, off, len).also { if (it > 0) {
+                readTotal += it.toLong()
+            } }
+
+        @Throws(IOException::class)
+        override fun close() {
+            try {
+                super.close()
+            } catch (e: IOException) {
+                e.printStackTrace()
+            }
+            var pooled = false
+            try {
+                if (readTotal >= length && client.completePendingCommand()) {
+                    releaseClient(authority, client)
+                    pooled = true
+                }
+            } catch (e: IOException) {
+                e.printStackTrace()
+            }
+            if (!pooled) {
+                try {
+                    client.getAbort()
+                } catch (e: IOException) {
+                    e.printStackTrace()
+                }
+                closeClient(client)
             }
         }
     }

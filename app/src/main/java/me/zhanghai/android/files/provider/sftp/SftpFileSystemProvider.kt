@@ -38,6 +38,8 @@ import me.zhanghai.android.files.provider.common.toCopyOptions
 import me.zhanghai.android.files.provider.common.toLinkOptions
 import me.zhanghai.android.files.provider.common.toOpenOptions
 import me.zhanghai.android.files.provider.sftp.client.Authority
+import me.zhanghai.android.files.provider.common.RangeReadable
+import me.zhanghai.android.files.provider.common.ParallelRangeDownload
 import me.zhanghai.android.files.provider.sftp.client.Client
 import me.zhanghai.android.files.provider.sftp.client.ClientException
 import me.zhanghai.android.files.provider.sftp.client.SecurityProviderHelper
@@ -48,7 +50,8 @@ import java.io.OutputStream
 import java.io.InputStream
 import java.net.URI
 
-object SftpFileSystemProvider : FileSystemProvider(), PathObservableProvider, Searchable {
+object SftpFileSystemProvider : FileSystemProvider(), PathObservableProvider, Searchable,
+    RangeReadable {
     private const val SCHEME = "sftp"
 
     private val HIDDEN_FILE_NAME_PREFIX = ".".toByteString()
@@ -123,6 +126,20 @@ object SftpFileSystemProvider : FileSystemProvider(), PathObservableProvider, Se
     ): FileChannel {
         file as? SftpPath ?: throw ProviderMismatchException(file.toString())
         throw UnsupportedOperationException()
+    }
+
+    /**
+     * MoDuFiles: ranged read over an extra SSH channel, for the pget-style parallel download
+     * ([ParallelRangeDownload.newInputStream]).
+     */
+    @Throws(IOException::class)
+    override fun openRangeInputStream(file: Path, offset: Long, length: Long): InputStream {
+        file as? SftpPath ?: throw ProviderMismatchException(file.toString())
+        return try {
+            Client.openRangeInputStream(file, offset, length)
+        } catch (e: ClientException) {
+            throw e.toFileSystemException(file.toString())
+        }
     }
 
     /**

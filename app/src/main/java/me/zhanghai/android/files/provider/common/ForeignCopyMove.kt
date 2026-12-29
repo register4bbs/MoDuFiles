@@ -180,7 +180,19 @@ internal object ForeignCopyMove {
                         emptyArray()
                     }
                     var activePartPath = usingPart
-                    source.newInputStream(*openOptions).use { inputStream ->
+                    // MoDuFiles: when the source supports ranged reads and the file is large,
+                    // fetch it over several connections at once (modeled after lftp's pget). The
+                    // bytes still arrive strictly in order, so the part file below keeps holding a
+                    // contiguous prefix and the resume/progress/pause logic is untouched.
+                    val parallelInputStream = try {
+                        ParallelRangeDownload.newInputStream(source, resumeOffset, sourceSize)
+                    } catch (e: IOException) {
+                        e.printStackTrace()
+                        null
+                    }
+                    val sourceInputStream: InputStream =
+                        parallelInputStream ?: source.newInputStream(*openOptions)
+                    sourceInputStream.use { inputStream ->
                         // MoDuFiles: open the destination first, so that a destination which
                         // refuses the part-file protocol (no append and/or no rename, e.g. some
                         // WebDAV or SMB servers) can fall back to a plain overwrite before any
@@ -214,9 +226,12 @@ internal object ForeignCopyMove {
                             )
                         }
                         if (activePartPath != null) {
-                            // Position the source stream at the offset the part file ends at,
-                            // and count the already transferred bytes into the progress.
-                            skipFully(inputStream, resumeOffset)
+                            // Position the source stream at the offset the part file ends at, and
+                            // count the already transferred bytes into the progress. A parallel
+                            // stream already starts there.
+                            if (parallelInputStream == null) {
+                                skipFully(inputStream, resumeOffset)
+                            }
                             copyOptions.progressListener?.invoke(resumeOffset)
                         } else {
                             // Either no part file was usable from the start or the fallback above
@@ -224,17 +239,32 @@ internal object ForeignCopyMove {
                             resumeOffset = 0L
                         }
                         var successful = false
+                        var mismatched = false
                         try {
                             inputStream.copyTo(
                                 outputStream, copyOptions.progressIntervalMillis,
                                 copyOptions.progressListener
                             )
                             successful = true
+                        } catch (e: ParallelRangeDownload.MismatchException) {
+                            // MoDuFiles: the server answered a ranged request with data from the
+                            // wrong offset, so everything written for this file is unusable and
+                            // must not be resumed from.
+                            e.printStackTrace()
+                            mismatched = true
+                            throw e
                         } finally {
                             try {
                                 outputStream.close()
                             } finally {
                                 if (!successful) {
+                                    if (mismatched && activePartPath != null) {
+                                        try {
+                                            activePartPath.deleteIfExists()
+                                        } catch (e: IOException) {
+                                            e.printStackTrace()
+                                        }
+                                    }
                                     if (activePartPath == null) {
                                         try {
                                             target.deleteIfExists()

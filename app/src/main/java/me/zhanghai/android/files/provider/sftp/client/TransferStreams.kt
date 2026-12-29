@@ -14,14 +14,20 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 
-/** MoDuFiles: how many SFTP read requests may be in flight while reading sequentially. */
-internal const val READ_AHEAD_REQUESTS = 16
+/**
+ * MoDuFiles: how many SFTP read requests may be in flight while reading sequentially.
+ *
+ * OpenSSH's sftp-server answers at most 32 KiB per read packet, so the number of in-flight requests
+ * is what sets the ceiling: 48 of them is about 1.5 MiB, which keeps a single stream busy across a
+ * wireless round trip instead of waiting on every packet.
+ */
+internal const val READ_AHEAD_REQUESTS = 48
 
 /** MoDuFiles: how many SFTP write packets may be in flight while writing sequentially. */
-internal const val PIPELINED_WRITES = 16
+internal const val PIPELINED_WRITES = 48
 
 /** MoDuFiles: stream buffer used by the pipelined transfer streams. */
-internal const val TRANSFER_BUFFER_SIZE = 128 * 1024
+internal const val TRANSFER_BUFFER_SIZE = 256 * 1024
 
 /**
  * MoDuFiles: sequential input stream for a remote file which keeps several SFTP read requests in
