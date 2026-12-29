@@ -737,5 +737,8 @@
     <string name="file_open_apk_version_lower_warning">低于已安装版本，系统安装器可能直接拒绝</string>
     <string name="file_job_completed_title">传输任务已完成</string>
     <string name="file_job_completed_text_format">用时 %1$d 秒</string>
+    <string name="file_job_size_mismatch_message_format">“%1$s” 传输完成但大小不符：应为 %2$d 字节，实际 %3$d 字节。</string>
+    <string name="file_job_reachability_hint_reachable_format">服务器 %1$s 可在 %2$d 毫秒内建立连接，说明链路正常，是传输本身失败。</string>
+    <string name="file_job_reachability_hint_unreachable_format">当前无法连接服务器 %1$s：%2$s。</string>
     <string name="file_job_reconnecting_notification_text_format">连接中断，正在重连（第 %1$d 次）…</string>
 </resources>

@@ -22,7 +22,7 @@ jobs:
         # Maven Central occasionally answers 429 Too Many Requests when several workflows
         # start at once; retry a few times before declaring failure.
         attempt=1
-        until ./gradlew assembleDebug lintVitalRelease; do
+        until ./gradlew assembleDebug lintVitalRelease testDebugUnitTest; do
           if [ "$attempt" -ge 3 ]; then
             echo "Build failed after $attempt attempts"
             exit 1

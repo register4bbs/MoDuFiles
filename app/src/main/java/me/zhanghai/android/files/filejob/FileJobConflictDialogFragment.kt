@@ -117,6 +117,14 @@ class FileJobConflictDialogFragment : AppCompatDialogFragment() {
                     }
                 }
                 val targetFileName = targetFile.path.fileName.toString()
+                if (!isMerge) {
+                    // MoDuFiles: a file replacement conflict offers replace and rename side by
+                    // side, instead of hiding the rename field behind a collapsed row that most
+                    // people never open. Directory merges have nothing to rename, so they keep
+                    // the original layout.
+                    binding.showNameLayout.isVisible = false
+                    binding.nameLayout.isVisible = true
+                }
                 binding.nameEdit.setTextWithSelection(targetFileName)
                 binding.nameEdit.doAfterTextChanged {
                     val hasNewName = hasNewName()

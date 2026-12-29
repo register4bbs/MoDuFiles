@@ -74,6 +74,8 @@ import me.zhanghai.android.files.provider.common.getFileStore
 import me.zhanghai.android.files.provider.common.getMode
 import me.zhanghai.android.files.provider.common.getPath
 import me.zhanghai.android.files.provider.common.isDirectory
+import java.net.URI
+import me.zhanghai.android.files.provider.common.size
 import me.zhanghai.android.files.provider.common.moveTo
 import me.zhanghai.android.files.provider.common.newByteChannel
 import me.zhanghai.android.files.provider.common.newDirectoryStream
@@ -627,6 +629,83 @@ private fun FileJob.showErrorDialog(
     } catch (e: InterruptedException) {
         throw InterruptedIOException().apply { initCause(e) }
     }
+
+/**
+ * MoDuFiles: the smallest transferred size worth verifying. Below this the extra stat costs more
+ * than it protects, and a truncated tiny file is rare compared to a truncated large one.
+ */
+private const val SIZE_VERIFY_MINIMUM = 4L * 1024 * 1024
+
+/**
+ * MoDuFiles: compares the size of the finished target with what was expected. A mismatch is thrown
+ * as an ordinary transfer error, so the existing dialog offers retry/skip instead of reporting a
+ * bogus success.
+ */
+@Throws(IOException::class)
+private fun FileJob.verifyTransferredSize(target: Path, expectedSize: Long) {
+    val actualSize = try {
+        target.size()
+    } catch (e: IOException) {
+        // Cannot ask for the size (some providers refuse it); do not fail over that alone.
+        e.printStackTrace()
+        return
+    } catch (e: UnsupportedOperationException) {
+        return
+    }
+    if (actualSize == expectedSize) {
+        return
+    }
+    throw IOException(
+        getString(
+            R.string.file_job_size_mismatch_message_format, getFileName(target),
+            expectedSize, actualSize
+        )
+    )
+}
+
+private val REACHABILITY_DEFAULT_PORTS = mapOf(
+    "ftp" to 21, "ftps" to 21, "sftp" to 22, "smb" to 445, "dav" to 80, "davs" to 443
+)
+
+private const val REACHABILITY_TIMEOUT_MILLIS = 3000
+
+/**
+ * MoDuFiles: a one line addendum for the failure dialog saying whether the server accepts a TCP
+ * connection at this moment. Needs no credentials, so it is safe to run inside a failed job.
+ */
+private fun FileJob.remoteReachabilityHint(paths: List<Path>): String? {
+    for (path in paths) {
+        val uri = try {
+            path.toUri()
+        } catch (e: Exception) {
+            e.printStackTrace()
+            continue
+        }
+        val scheme = uri.scheme?.lowercase() ?: continue
+        val port = REACHABILITY_DEFAULT_PORTS[scheme] ?: continue
+        val host = uri.host ?: continue
+        val started = System.currentTimeMillis()
+        return try {
+            java.net.Socket().use { socket ->
+                socket.connect(
+                    java.net.InetSocketAddress(
+                        host, if (uri.port > 0) uri.port else port
+                    ), REACHABILITY_TIMEOUT_MILLIS
+                )
+            }
+            getString(
+                R.string.file_job_reachability_hint_reachable_format, host,
+                System.currentTimeMillis() - started
+            )
+        } catch (e: Exception) {
+            getString(
+                R.string.file_job_reachability_hint_unreachable_format, host,
+                e.message ?: e.javaClass.simpleName
+            )
+        }
+    }
+    return null
+}
 
 private fun FileJob.getReadOnlyFileStore(path: Path, exception: IOException): PosixFileStore? {
     if (exception !is ReadOnlyFileSystemException || !path.isLinuxPath) {
@@ -1398,6 +1477,22 @@ private fun FileJob.copyOrMove(
                 postCopyMoveNotification(transferInfo, source, type)
             }
         }.toTypedArray()
+        // MoDuFiles: remember the size of a plain file so that a finished transfer can be
+        // verified. A server that refused the data used to be reported as completed with an empty
+        // file; and extraction is skipped because the archive size means nothing for its output.
+        val isDirectory = source.isDirectory(LinkOption.NOFOLLOW_LINKS)
+        val expectedSize = if (!isDirectory && type != CopyMoveType.EXTRACT) {
+            try {
+                source.size()
+            } catch (e: IOException) {
+                e.printStackTrace()
+                null
+            } catch (e: UnsupportedOperationException) {
+                null
+            }
+        } else {
+            null
+        }
         try {
             postCopyMoveNotification(transferInfo, source, type)
             if (useCopy) {
@@ -1405,7 +1500,11 @@ private fun FileJob.copyOrMove(
             } else {
                 source.moveTo(target, *options)
             }
-            if (source.isDirectory(LinkOption.NOFOLLOW_LINKS)) {
+            // MoDuFiles: check that the bytes really arrived before counting the file as done.
+            if (expectedSize != null && expectedSize >= SIZE_VERIFY_MINIMUM) {
+                verifyTransferredSize(target, expectedSize)
+            }
+            if (isDirectory) {
                 transferInfo.incrementTransferredDirectoryCount()
             } else {
                 transferInfo.incrementTransferredFileCount()
@@ -1526,6 +1625,16 @@ private fun FileJob.copyOrMove(
                     continue
                 }
             }
+            // MoDuFiles: a failing server transfer also reports whether the host is reachable
+            // right now, which tells "the connection is gone" apart from "the protocol refused
+            // something" without needing another round of questions.
+            val message = getString(
+                type.getResourceId(
+                    R.string.file_job_copy_error_message_format,
+                    R.string.file_job_extract_error_message_format,
+                    R.string.file_job_move_error_message_format
+                ), getFileName(targetParent), e.toString()
+            )
             val result = showErrorDialog(
                 getString(
                     type.getResourceId(
@@ -1534,13 +1643,7 @@ private fun FileJob.copyOrMove(
                         R.string.file_job_move_error_title_format
                     ), getFileName(source)
                 ),
-                getString(
-                    type.getResourceId(
-                        R.string.file_job_copy_error_message_format,
-                        R.string.file_job_extract_error_message_format,
-                        R.string.file_job_move_error_message_format
-                    ), getFileName(targetParent), e.toString()
-                ),
+                message + (remoteReachabilityHint(listOf(source, target)) ?: ""),
                 getReadOnlyFileStore(target, e),
                 true,
                 getString(R.string.retry),

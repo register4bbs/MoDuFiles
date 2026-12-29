@@ -67,6 +67,32 @@ universal APK, F-Droid-clean (no non-free libraries), signed with a single maint
 `MoDuFiles-v1.0.x-release.apk`, where `x` counts the builds. Upstream is merged automatically every
 week; if it ever conflicts, the job stops and reports instead of overwriting these features.
 
+
+## Transfer performance
+
+File transfers use upstream's algorithm: one connection per file, sequential copy. Two deliberate
+deviations exist, both measured rather than assumed:
+
+* the copy buffer is 128 KiB instead of 8 KiB, so a transfer does not pay one round trip every
+  8 KiB;
+* SFTP keeps about 32 packets in flight on that same connection instead of waiting for every
+  packet, and every `SSH_FXP_WRITE` is capped at 32 KiB, because OpenSSH's sftp-server refuses a
+  larger payload and the write then fails outright.
+
+Baseline for a OnePlus Ace 5 on 5 GHz Wi-Fi against Arch Linux (vsftpd, openssh-server) with
+iperf3: single-stream TCP 93 Mbit/s down and 98 Mbit/s up, i.e. about 11.6-12.3 MB/s, with UDP at
+50 Mbit/s showing 0.00-0.38 % loss and 0.26-0.29 ms jitter. Measured in-app after the above:
+FTP 11 MB/s both ways (**at the limit of the link**), SFTP 7.3 MB/s down and 3.6 MB/s up before the
+pipelining, and 11 MB/s is the ceiling to compare against, not a target to beat.
+
+Two conclusions worth remembering before touching this code again. When a single stream is capped by
+the medium, multi-connection or chunked transfers gain nothing at all - they were tried, removed,
+and they broke SFTP while they were in. And if a speed number ever looks wrong, take an iperf3
+measurement on the same path first: a "slow transfer" that equals `iperf3` output is a network
+question, not an app question. Note also that a wired server behind a 100 Mbit switch port, an
+access point on 20/40 MHz, or a phone that fell back to 2.4 GHz all produce almost exactly this
+number, and no client code can raise that ceiling.
+
 ## License
 
 GPL-3.0, same as upstream (see [LICENSE](LICENSE)). The package name and application name differ
