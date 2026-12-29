@@ -15,7 +15,6 @@ import java8.nio.file.FileSystem
 import java8.nio.file.FileSystemAlreadyExistsException
 import java8.nio.file.FileSystemNotFoundException
 import java8.nio.file.LinkOption
-import java8.nio.file.NoSuchFileException
 import java8.nio.file.OpenOption
 import java8.nio.file.Path
 import java8.nio.file.ProviderMismatchException
@@ -162,28 +161,18 @@ object SftpFileSystemProvider : FileSystemProvider(), PathObservableProvider, Se
         if (!openOptions.write && !openOptions.append) {
             throw UnsupportedOperationException(openOptions.toString())
         }
-        if (openOptions.deleteOnClose || openOptions.sync || openOptions.dsync) {
+        if (openOptions.deleteOnClose || openOptions.sync || openOptions.dsync ||
+            openOptions.append
+        ) {
             return super.newOutputStream(file, *options)
         }
-        // Appending continues at the current end of the file; everything else starts from the
-        // beginning, with CREATE_NEW and TRUNCATE_EXISTING keeping their usual meaning through the
-        // same flags the byte channel path uses.
-        val startingOffset = if (openOptions.append) currentSize(file) else 0L
+        // CREATE_NEW and TRUNCATE_EXISTING keep their usual meaning, since the flags are the same
+        // ones the byte channel path derives from the open options.
         return try {
-            Client.openFileOutputStream(file, openOptions.toSftpFlags(), startingOffset)
+            Client.openFileOutputStream(file, openOptions.toSftpFlags())
         } catch (e: ClientException) {
             throw e.toFileSystemException(file.toString())
         }
-    }
-
-    /** MoDuFiles: size of a remote file, or 0 when it does not exist yet. */
-    @Throws(IOException::class)
-    private fun currentSize(file: SftpPath): Long = try {
-        Client.lstat(file).size
-    } catch (e: NoSuchFileException) {
-        0L
-    } catch (e: ClientException) {
-        throw e.toFileSystemException(file.toString())
     }
 
     @Throws(IOException::class)

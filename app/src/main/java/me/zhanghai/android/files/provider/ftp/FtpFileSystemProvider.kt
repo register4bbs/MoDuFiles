@@ -163,7 +163,6 @@ object FtpFileSystemProvider : FileSystemProvider(), PathObservableProvider, Sea
         }
     }
 
-
     @Throws(IOException::class)
     override fun newOutputStream(file: Path, vararg options: OpenOption): OutputStream {
         file as? FtpPath ?: throw ProviderMismatchException(file.toString())
@@ -175,10 +174,7 @@ object FtpFileSystemProvider : FileSystemProvider(), PathObservableProvider, Sea
         optionsSet += StandardOpenOption.WRITE
         val openOptions = optionsSet.toOpenOptions()
         openOptions.checkForFtp()
-        // MoDuFiles: accept APPEND so an interrupted upload can continue from its part
-        // file instead of failing with UnsupportedOperationException.
-        if (!openOptions.truncateExisting && !openOptions.createNew &&
-            !openOptions.append) {
+        if (!openOptions.truncateExisting && !openOptions.createNew) {
             throw UnsupportedOperationException("Missing ${StandardOpenOption.TRUNCATE_EXISTING}")
         }
         val fileFile = try {
@@ -189,12 +185,11 @@ object FtpFileSystemProvider : FileSystemProvider(), PathObservableProvider, Sea
         if (openOptions.createNew && fileFile != null) {
             throw FileAlreadyExistsException(file.toString())
         }
-        if (!(openOptions.create || openOptions.createNew || openOptions.append) &&
-            fileFile == null) {
+        if (!(openOptions.create || openOptions.createNew) && fileFile == null) {
             throw NoSuchFileException(file.toString())
         }
         try {
-            return Client.storeFile(file, append = openOptions.append)
+            return Client.storeFile(file)
         } catch (e: IOException) {
             throw e.toFileSystemExceptionForFtp(file.toString())
         }

@@ -36,8 +36,8 @@ internal const val SFTP_PENDING_PACKETS: Int = 32
  * MoDuFiles: sequential read for a remote file with several read requests in flight on the same
  * connection.
  *
- * Skipping repositions the read head instead of transferring and discarding the bytes, which is
- * what resuming a download from a part file needs.
+ * Skipping repositions the read head instead of transferring and discarding the skipped bytes, so
+ * that skip() keeps the seekable meaning callers expect without costing bandwidth.
  */
 internal class ReadAheadInputStream(private val file: RemoteFile) : InputStream() {
     private var offset: Long = 0L
@@ -106,19 +106,15 @@ internal class ReadAheadInputStream(private val file: RemoteFile) : InputStream(
 
 /**
  * MoDuFiles: sequential write for a remote file with several write packets in flight on the same
- * connection, starting at [startingOffset] (the size of an already transferred part file when a
- * resumed upload continues).
+ * connection.
  *
  * The remote size is compared with what was handed over before reporting success: a server that
- * refused the writes must not look like a transfer that merely got interrupted, because the part
- * file would then be resumed from data that never arrived.
+ * refused the writes must not look like a finished transfer, so a mismatch surfaces as an ordinary
+ * transfer error instead of a silently short file.
  */
-internal class PipelinedOutputStream(
-    private val file: RemoteFile,
-    private val startingOffset: Long
-) : OutputStream() {
+internal class PipelinedOutputStream(private val file: RemoteFile) : OutputStream() {
     private val delegate =
-        RemoteFileAccessor.newPipelinedOutputStream(file, startingOffset, SFTP_PENDING_PACKETS)
+        RemoteFileAccessor.newPipelinedOutputStream(file, 0L, SFTP_PENDING_PACKETS)
     private val buffer = ByteArray(SFTP_PACKET_DATA_LIMIT)
     private var bufferSize: Int = 0
     private var written: Long = 0L
@@ -173,7 +169,7 @@ internal class PipelinedOutputStream(
             thrown = e
         }
         // The size has to be read while the handle is still open, or the check cannot run.
-        val expected = startingOffset + written
+        val expected = written
         var actual: Long = -1L
         if (thrown == null) {
             try {

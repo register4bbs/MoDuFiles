@@ -431,16 +431,12 @@ object Client {
      * on; the buffering and completion handling are upstream's.
      */
     @Throws(IOException::class)
-    fun storeFile(path: Path, append: Boolean = false): OutputStream {
+    fun storeFile(path: Path): OutputStream {
         val authority = path.authority
         val client = acquireClient(authority)
         val outputStream = try {
-            val dataStream = if (append) {
-                client.appendFileStream(path.remotePath)
-            } else {
                 client.storeFileStream(path.remotePath)
-            }
-            dataStream ?: client.throwNegativeReplyCodeException()
+                ?: client.throwNegativeReplyCodeException()
         } catch (t: Throwable) {
             releaseClient(authority, client)
             throw t

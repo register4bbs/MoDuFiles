@@ -44,15 +44,6 @@ class RateWindowTest {
     }
 
     @Test
-    fun pauseDiscardsTheSamplesSoTheRateStartsOver() {
-        val window = RateWindow()
-        window.push(0L, 0L)
-        window.push(500L, 1_000_000L)
-        window.pause()
-        assertEquals(0L, window.blendedSpeed(600L, atEnd = true))
-    }
-
-    @Test
     fun denseSamplesInsideTheMinimumGapAreIgnored() {
         val window = RateWindow()
         window.push(0L, 0L)

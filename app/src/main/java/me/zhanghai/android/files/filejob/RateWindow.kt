@@ -27,15 +27,6 @@ internal class RateWindow(private val windowMs: Long = 3_000) {
     val startedAt: Long
         get() = firstAt
 
-    /**
-     * MoDuFiles: forgets the samples taken before a pause, so that the paused time does not drag
-     * the measured speed (and therefore the ETA) down after the transfer resumes.
-     */
-    fun pause() {
-        at.clear()
-        bytes.clear()
-    }
-
     /** [cumulativeBytes] must be the cumulative byte count counted from the start of the transfer. */
     fun push(nowMs: Long, cumulativeBytes: Long) {
         if (firstAt == 0L) {

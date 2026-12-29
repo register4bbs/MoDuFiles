@@ -73,13 +73,6 @@ class FileJobService : Service() {
         }
     }
 
-    /** MoDuFiles: pauses/resumes the byte pumping of a running job. */
-    private fun setPaused(id: Int, paused: Boolean) {
-        synchronized(runningJobs) {
-            runningJobs.keys.firstOrNull { it.id == id }?.pauser?.setPaused(paused)
-        }
-    }
-
     /** Cancels every running job (MoDuFiles exit action). */
     fun cancelAllJobs() {
         val futures = synchronized(runningJobs) {
@@ -215,14 +208,6 @@ class FileJobService : Service() {
         fun cancelJob(id: Int) {
             pendingJobs.removeFirst { it.id == id }
             instance?.cancelJob(id)
-        }
-
-        /** MoDuFiles: pauses or resumes a transfer, whether it is queued or already running. */
-        @MainThread
-        fun setPaused(id: Int, paused: Boolean) {
-            pendingJobs.firstOrNull { it.id == id }?.pauser?.setPaused(paused)
-            instance?.setPaused(id, paused)
-            TransferProgressStore.setPaused(id, paused)
         }
 
         fun cancelAllJobs() {

@@ -158,8 +158,8 @@ private const val PROGRESS_INTERVAL_MILLIS = 200L
 private const val NOTIFICATION_INTERVAL_MILLIS = 500L
 
 /**
- * Automatic reconnect/resume for transfers involving remote file systems (MoDuFiles, modeled
- * after MoDuFTP's "掉线自动重连 + 断点续传").
+ * Automatic reconnection for transfers involving remote file systems (MoDuFiles, modeled
+ * after MoDuFTP's "掉线自动重连").
  */
 private const val AUTO_RETRY_MAX_ATTEMPTS = 3
 
@@ -567,8 +567,9 @@ private class TransferInfo(scanInfo: ScanInfo, val target: Path?) {
     }
 
     /**
-     * Resets the transferred byte count, used before an automatic retry attempt so that the
-     * resumed attempt (which reports the breakpoint offset again) is not double counted.
+     * Rewinds the transferred byte count before an automatic retry, so that re-transferring the
+     * file from the beginning is not counted twice.
+     */
      */
     fun resetTransferredSize(size: Long) {
         transferredSize = size
@@ -1614,10 +1615,10 @@ private fun FileJob.copyOrMove(
             throw e
         } catch (e: IOException) {
             e.printStackTrace()
-            // MoDuFiles change (modeled after MoDuFTP): automatically reconnect and resume
-            // when a transfer is interrupted by a connection loss, instead of failing with a
-            // raw "Connection reset" error. The breakpoint is kept in the .mudopart file and
-            // the resumed attempt continues from there.
+            // MoDuFiles change (modeled after MoDuFTP): reconnect and retry the file when a
+            // transfer is interrupted by a connection loss, instead of failing with a raw
+            // "Connection reset" error. Since transfers have no breakpoint support again, the
+            // file is sent from the beginning, so the byte counter is rewound beforehand.
             if (isAutoRetrySupported(source, target)
                 && autoRetryAttemptCount < AUTO_RETRY_MAX_ATTEMPTS
                 && isRetryableIOException(e)

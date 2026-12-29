@@ -125,13 +125,12 @@ object Client {
 
     /**
      * MoDuFiles: opens a remote file for a sequential write with several packets in flight on this
-     * one connection (see [PipelinedOutputStream]). [startingOffset] is the size of the part file
-     * when an interrupted upload resumes.
+     * one connection (see [PipelinedOutputStream]).
      */
     @Throws(ClientException::class)
-    fun openFileOutputStream(path: Path, flags: Set<OpenMode>, startingOffset: Long): OutputStream =
+    fun openFileOutputStream(path: Path, flags: Set<OpenMode>): OutputStream =
         try {
-            val stream = PipelinedOutputStream(open(path, flags, FileAttributes.EMPTY), startingOffset)
+            val stream = PipelinedOutputStream(open(path, flags, FileAttributes.EMPTY))
             // The byte channel path reports modifications through NotifyEntryModifiedSeekableByteChannel;
             // do the equivalent here so an open directory still refreshes after a write.
             object : DelegateOutputStream(stream) {

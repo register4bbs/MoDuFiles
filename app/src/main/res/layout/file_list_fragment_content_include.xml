@@ -108,19 +108,6 @@
                             app:showAnimationBehavior="none" />
                     </LinearLayout>
 
-                    <!-- MoDuFiles: pause/resume and stop a running transfer. -->
-                    <ImageView
-                        android:id="@+id/transferProgressPauseImage"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="4dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="@string/transfer_progress_pause"
-                        android:scaleType="centerCrop"
-                        android:src="@drawable/pause_icon_white_24dp"
-                        android:visibility="gone"
-                        app:tint="?colorControlNormal" />
-
                     <ImageView
                         android:id="@+id/transferProgressCloseImage"
                         android:layout_width="wrap_content"

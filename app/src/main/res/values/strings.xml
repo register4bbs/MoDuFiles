@@ -834,9 +834,6 @@
     <string name="transfer_progress_finished_title_format">%1$d directories, %2$d files · Transfer finished</string>
     <string name="transfer_progress_finished_detail_format">%1$s · took %2$s · avg %3$s</string>
     <string name="transfer_progress_elapsed_seconds_format">%1$d s</string>
-    <string name="transfer_progress_paused">Paused</string>
-    <string name="transfer_progress_pause">Pause</string>
-    <string name="transfer_progress_resume">Resume</string>
     <string name="transfer_progress_cancel">Cancel transfer</string>
     <string name="transfer_progress_dismiss">Dismiss</string>
     <string name="navigation_overflow_disconnect">Disconnect</string>

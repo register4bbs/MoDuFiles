@@ -30,9 +30,7 @@ object TransferProgressStore {
         /** Smoothed ETA in seconds; null while unknown. */
         val etaSeconds: Long?,
         val directoryCount: Int,
-        val fileCount: Int,
-        /** MoDuFiles: whether the user paused this transfer. */
-        val isPaused: Boolean
+        val fileCount: Int
     ) {
         val isIndeterminate: Boolean
             get() = total <= 0
@@ -64,7 +62,6 @@ object TransferProgressStore {
 
     private class JobInternal(
         var title: CharSequence,
-        var isPaused: Boolean,
         var transferred: Long,
         var total: Long,
         val window: RateWindow,
@@ -100,7 +97,7 @@ object TransferProgressStore {
         synchronized(jobs) {
             val internal = jobs.getOrPut(id) {
                 JobInternal(
-                    title, false, transferred, total, RateWindow(), null, 0, now,
+                    title, transferred, total, RateWindow(), null, 0, now,
                     directoryCount, fileCount
                 )
             }
@@ -121,26 +118,6 @@ object TransferProgressStore {
             )
             internal.lastDirectoryCount = directoryCount
             internal.lastFileCount = fileCount
-            mutableLiveData.postValue(toStateLocked())
-        }
-    }
-
-    /** MoDuFiles: marks a job as paused/resumed so that the banner can reflect it. */
-    @JvmStatic
-    fun setPaused(id: Int, paused: Boolean) {
-        val now = SystemClock.elapsedRealtime()
-        synchronized(jobs) {
-            val internal = jobs[id] ?: return
-            if (internal.isPaused == paused) {
-                return
-            }
-            internal.isPaused = paused
-            if (paused) {
-                // Do not let the paused time stay inside the speed window.
-                internal.window.pause()
-                internal.lastSpeedBps = 0
-                internal.lastEtaSeconds = null
-            }
             mutableLiveData.postValue(toStateLocked())
         }
     }
@@ -195,7 +172,7 @@ object TransferProgressStore {
 
     private fun JobInternal.toJob(id: Int): Job = Job(
         id, title, transferred, total, lastSpeedBps, lastEtaSeconds,
-        lastDirectoryCount, lastFileCount, isPaused
+        lastDirectoryCount, lastFileCount
     )
 
     /** Jitter filtering from MoDuFTP: a change under 20% is ignored, otherwise only half is applied. */

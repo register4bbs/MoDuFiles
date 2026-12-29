@@ -11,22 +11,12 @@ import java.io.InterruptedIOException
 import java.io.OutputStream
 
 /**
- * Buffer used by the streaming copy loops of the file providers (MoDuFiles).
- *
- * This is only a buffer size, not a change of algorithm: the transfer still goes through one
- * connection with the upstream sequential copy loop. The 8 KiB default meant one round trip every
- * 8 KiB, which is far below what a local area network carries.
+ * MoDuFiles: buffer used by the streaming copy loops, in place of the 8 KiB default. This is only a
+ * buffer size and not a change of algorithm: the transfer still runs over one connection with
+ * upstream's sequential copy loop. 8 KiB meant one round trip every 8 KiB, which stays far below
+ * what a local area network carries.
  */
 const val COPY_BUFFER_SIZE: Int = 128 * 1024
-
-/** MoDuFiles: waits while the user paused this transfer, then honours cancellation. */
-@Throws(InterruptedIOException::class)
-private fun throwIfPausedOrInterrupted() {
-    JobPauses.awaitIfPaused()
-    if (Thread.interrupted()) {
-        throw InterruptedIOException()
-    }
-}
 
 // Can handle ProgressCopyOption.
 @Throws(IOException::class)
@@ -45,7 +35,7 @@ fun InputStream.copyTo(
         }
         outputStream.write(buffer, 0, readSize)
         copiedSize += readSize.toLong()
-        throwIfPausedOrInterrupted()
+        throwIfInterrupted()
         val currentTimeMillis = System.currentTimeMillis()
         if (listener != null && currentTimeMillis >= lastProgressMillis + intervalMillis) {
             listener(copiedSize)
@@ -69,3 +59,9 @@ fun InputStream.readFully(buffer: ByteArray, offset: Int, length: Int): Int {
     return totalReadSize
 }
 
+@Throws(InterruptedIOException::class)
+private fun throwIfInterrupted() {
+    if (Thread.interrupted()) {
+        throw InterruptedIOException()
+    }
+}

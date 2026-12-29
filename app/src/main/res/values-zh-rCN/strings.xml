@@ -674,9 +674,6 @@
     <string name="transfer_progress_finished_title_format">%1$d 个目录、%2$d 个文件 · 传输完成</string>
     <string name="transfer_progress_finished_detail_format">%1$s · 用时 %2$s · 平均 %3$s</string>
     <string name="transfer_progress_elapsed_seconds_format">%1$d 秒</string>
-    <string name="transfer_progress_paused">已暂停</string>
-    <string name="transfer_progress_pause">暂停</string>
-    <string name="transfer_progress_resume">继续</string>
     <string name="transfer_progress_cancel">停止传输</string>
     <string name="transfer_progress_dismiss">关闭</string>
     <string name="navigation_overflow_disconnect">断开连接</string>
