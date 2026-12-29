@@ -15,4 +15,4 @@ import java.io.IOException
  * (see [ParallelRangeDownload]), and a server that refused SFTP write packets and ended up with a
  * shorter file than what was handed to it.
  */
-class UntrustedTransferException(message: String) : IOException(message)
+open class UntrustedTransferException(message: String) : IOException(message)

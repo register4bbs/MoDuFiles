@@ -234,7 +234,7 @@ object Client {
     fun getRange(path: Path, offset: Long, length: Long): InputStream {
         val authority = path.authority
         if (!supportsRanges(path, authority)) {
-            throw DavException(IOException("server does not honour range requests"))
+            throw IOException("server does not honour range requests").toDavException()
         }
         val end = if (length > 0L) offset + length - 1L else offset + DEFAULT_RANGE_LENGTH - 1L
         val request = Request.Builder()
@@ -246,18 +246,18 @@ object Client {
         val response = try {
             getClient(authority).newCall(request).execute()
         } catch (e: IOException) {
-            throw DavException(e)
+            throw e.toDavException()
         }
         if (offset > 0L && response.code == 200) {
             // The Range header was ignored, so this body is the file from byte zero.
             response.close()
             setRangesSupported(authority, false)
-            throw DavException(IOException("server ignored the range request"))
+            throw IOException("server ignored the range request").toDavException()
         }
         if (!response.isSuccessful) {
             val code = response.code
             response.close()
-            throw DavException(IOException("server answered $code"))
+            throw IOException("server answered $code").toDavException()
         }
         val body = response.body!!
         return object : DelegateInputStream(body.byteStream()) {
@@ -291,7 +291,7 @@ object Client {
         } catch (e: IOException) {
             // Do not remember a failure of the probe itself.
             e.printStackTrace()
-            throw DavException(e)
+            throw e.toDavException()
         }
         setRangesSupported(authority, supported)
         return supported
