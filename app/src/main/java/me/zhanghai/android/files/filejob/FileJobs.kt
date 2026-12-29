@@ -529,7 +529,7 @@ private class TransferInfo(scanInfo: ScanInfo, val target: Path?) {
     var reconnectCount = 0
         private set
 
-    /** MoDuFiles: bytes already reported for the attempt that failed, i.e. sent twice. */
+    /** MoDuFiles: bytes already reported for an attempt that failed, i.e. sent twice. */
     var retransferredBytes = 0L
         private set
 
@@ -537,8 +537,8 @@ private class TransferInfo(scanInfo: ScanInfo, val target: Path?) {
 
     /**
      * MoDuFiles: records a reconnection. Without breakpoint support a retried file is sent again
-     * from the beginning, so the average speed shown in the UI would otherwise silently include
-     * bytes that were transferred twice.
+     * from the beginning, so the average speed shown in the UI would otherwise drop for a reason
+     * the user cannot see.
      */
     fun noteReconnect(alreadyReportedSize: Long) {
         ++reconnectCount
@@ -675,8 +675,9 @@ private fun FileJob.verifyTransferredSize(target: Path, expectedSize: Long) {
         return
     }
     // Providers may answer from the attributes collected while listing a directory, which is stale
-    // for a file that has just been overwritten. Re-read without waiting: the normal path therefore
-    // costs no time at all, and only a genuinely suspicious file pays one short wait.
+    // for a file that has just been overwritten. Re-read immediately without waiting, so the normal
+    // path costs nothing; only a file that still disagrees pays one short wait before it is declared
+    // untrusted.
     if (readTransferredSize(target) == expectedSize) {
         return
     }
@@ -713,7 +714,7 @@ private fun readTransferredSize(target: Path): Long? =
 /**
  * MoDuFiles: earlier builds transferred into a "<target>.mudopart" file and renamed it into place.
  * That mechanism is gone, so after a successful transfer remove such a leftover belonging to this
- * very target, which nothing else would ever clean up. Files of any other name are left alone.
+ * very target, which nothing else would ever clean up. No other file is touched.
  */
 private fun FileJob.deleteStalePartFile(target: Path) {
     val name = try {
@@ -746,39 +747,39 @@ private const val REACHABILITY_TIMEOUT_MILLIS = 1200
 /** MoDuFiles: the failure dialog never waits longer than this for the reachability probe. */
 private const val REACHABILITY_WAIT_MILLIS = 250L
 
+/** MoDuFiles: how long a probe answer stays valid, so a failing directory is probed once. */
 private const val REACHABILITY_CACHE_MILLIS = 10_000L
 
 private val reachabilityExecutor = java.util.concurrent.Executors.newSingleThreadExecutor {
     runnable -> Thread(runnable, "MoDuFilesReachability").apply { isDaemon = true }
 }
 
-/** host:port -> elapsed milliseconds (negative means unreachable, with the reason attached). */
-private val reachabilityCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String?>>()
+private val reachabilityCache =
+    java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String?>>()
 private val reachabilityCacheTime = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
 /**
  * MoDuFiles: a one line addendum for the failure dialog saying whether the server accepts a TCP
  * connection at this moment, which tells "the connection is gone" apart from "the protocol refused
  * something". The probe runs on its own thread and is only waited for briefly, and its answer is
- * kept for a few seconds, so a directory whose transfer fails file after file does not pay a probe
- * per file and the dialog does not stall on a dead network. Needs no credentials.
+ * cached for a few seconds, so the dialog never stalls on a dead network and a directory whose
+ * transfers keep failing does not pay one probe per file. It needs no credentials.
  */
 private fun FileJob.remoteReachabilityHint(paths: List<Path>): String? {
     val key = remoteEndpoint(paths) ?: return null
     val cached = reachabilityCache[key]
-    if (cached != null && System.currentTimeMillis() - (reachabilityCacheTime[key] ?: 0L)
-        < REACHABILITY_CACHE_MILLIS
-    ) {
+    val cachedAt = reachabilityCacheTime[key] ?: 0L
+    if (cached != null && System.currentTimeMillis() - cachedAt < REACHABILITY_CACHE_MILLIS) {
         return formatReachability(key, cached)
     }
-    val future = reachabilityExecutor.submit(java.util.concurrent.Callable {
-        probeEndpoint(key)
-    })
+    val future = reachabilityExecutor.submit(
+        java.util.concurrent.Callable { probeEndpoint(key) }
+    )
     val result = try {
         future.get(REACHABILITY_WAIT_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS)
     } catch (e: java.util.concurrent.TimeoutException) {
-        // Do not hold up the dialog; the probe finishes on its own and is not cached.
-        return null
+        // The dialog must not wait for a host that is not answering.
+        null
     } catch (e: Exception) {
         e.printStackTrace()
         null
@@ -806,6 +807,7 @@ private fun remoteEndpoint(paths: List<Path>): String? {
     return null
 }
 
+/** MoDuFiles: elapsed milliseconds if the port answered, otherwise -1 with the reason. */
 private fun probeEndpoint(key: String): Pair<Long, String?> {
     val separator = key.lastIndexOf(':')
     val host = key.substring(0, separator)
@@ -822,16 +824,676 @@ private fun probeEndpoint(key: String): Pair<Long, String?> {
 }
 
 private fun FileJob.formatReachability(key: String, result: Pair<Long, String?>): String {
-    val separator = key.lastIndexOf(':')
-    val host = key.substring(0, separator)
+    val host = key.substring(0, key.lastIndexOf(':'))
     val elapsed = result.first
     return if (elapsed >= 0L) {
         getString(R.string.file_job_reachability_hint_reachable_format, host, elapsed)
     } else {
-        getString(R.string.file_job_reachability_hint_unreachable_format, host, result.second ?: "")
+        getString(
+            R.string.file_job_reachability_hint_unreachable_format, host, result.second ?: ""
+        )
     }
 }
 
+private fun FileJob.getReadOnlyFileStore(path: Path, exception: IOException): PosixFileStore? {
+    if (exception !is ReadOnlyFileSystemException || !path.isLinuxPath) {
+        return null
+    }
+    val fileStore = try {
+        path.getFileStore() as PosixFileStore
+    } catch (e: IOException) {
+        e.printStackTrace()
+        return null
+    }
+    return if (fileStore.isReadOnly) fileStore else null
+}
+
+private class ErrorResult(
+    val action: FileJobErrorAction,
+    val isAll: Boolean
+)
+
+@Throws(IOException::class)
+private fun FileJob.showConflictDialog(
+    sourceFile: FileItem,
+    targetFile: FileItem,
+    type: CopyMoveType
+): ConflictResult =
+    try {
+        runBlocking {
+            suspendCoroutine { continuation ->
+                BackgroundActivityStarter.startActivity(
+                    FileJobConflictDialogActivity::class.createIntent().putArgs(
+                        FileJobConflictDialogFragment.Args(
+                            sourceFile, targetFile, type
+                        ) { action, name, all ->
+                            continuation.resume(ConflictResult(action, name, all))
+                        }
+                    ), FileJobConflictDialogFragment.getTitle(sourceFile, targetFile, service),
+                    FileJobConflictDialogFragment.getMessage(sourceFile, targetFile, type, service),
+                    service
+                )
+            }
+        }
+    } catch (e: InterruptedException) {
+        throw InterruptedIOException().apply { initCause(e) }
+    }
+
+enum class CopyMoveType {
+    COPY,
+    EXTRACT,
+    MOVE
+}
+
+fun CopyMoveType.getResourceId(
+    @AnyRes copyRes: Int,
+    @AnyRes extractRes: Int,
+    @AnyRes moveRes: Int
+): Int =
+    when (this) {
+        CopyMoveType.COPY -> copyRes
+        CopyMoveType.EXTRACT -> extractRes
+        CopyMoveType.MOVE -> moveRes
+    }
+
+private class ConflictResult(
+    val action: FileJobConflictAction,
+    val name: String?,
+    val isAll: Boolean
+)
+
+private class ActionAllInfo(
+    var skipCopyMoveIntoItself: Boolean = false,
+    var skipCopyMoveOverItself: Boolean = false,
+    var merge: Boolean = false,
+    var replace: Boolean = false,
+    var skipMerge: Boolean = false,
+    var skipReplace: Boolean = false,
+    var skipCopyMoveError: Boolean = false,
+    var skipDeleteError: Boolean = false,
+    var skipRestoreSeLinuxContextError: Boolean = false,
+    var skipSetGroupError: Boolean = false,
+    var skipSetOwnerError: Boolean = false,
+    var skipSetModeError: Boolean = false,
+    var skipSetSeLinuxContextError: Boolean = false
+)
+
+class ArchiveFileJob(
+    private val sources: List<Path>,
+    private val archiveFile: Path,
+    private val format: Int,
+    private val filter: Int,
+    private val password: String?
+) : FileJob() {
+    @Throws(IOException::class)
+    override fun run() {
+        val scanInfo = scan(sources, R.plurals.file_job_archive_scan_notification_title_format)
+        val channel = archiveFile.newByteChannel(
+            StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE
+        )
+        var successful = false
+        try {
+            channel.use {
+                ArchiveWriter(channel, format, filter, password).use { writer ->
+                    val transferInfo = TransferInfo(scanInfo, archiveFile)
+                    for (source in sources) {
+                        val target = getTargetFileName(source)
+                        archiveRecursively(source, writer, target, transferInfo)
+                        throwIfInterrupted()
+                    }
+                }
+            }
+            successful = true
+        } finally {
+            if (!successful) {
+                try {
+                    archiveFile.deleteIfExists()
+                } catch (e: IOException) {
+                    e.printStackTrace()
+                } catch (e: UnsupportedOperationException) {
+                    e.printStackTrace()
+                }
+            }
+        }
+    }
+
+    @Throws(IOException::class)
+    private fun archiveRecursively(
+        source: Path,
+        writer: ArchiveWriter,
+        target: Path,
+        transferInfo: TransferInfo
+    ) {
+        Files.walkFileTree(source, object : SimpleFileVisitor<Path>() {
+            @Throws(IOException::class)
+            override fun preVisitDirectory(
+                directory: Path,
+                attributes: BasicFileAttributes
+            ): FileVisitResult {
+                val directoryInTarget = target.resolveForeign(source.relativize(directory))
+                archive(directory, writer, directoryInTarget, archiveFile, transferInfo)
+                throwIfInterrupted()
+                return FileVisitResult.CONTINUE
+            }
+
+            @Throws(IOException::class)
+            override fun visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult {
+                val fileInTarget = target.resolveForeign(source.relativize(file))
+                archive(file, writer, fileInTarget, archiveFile, transferInfo)
+                throwIfInterrupted()
+                return FileVisitResult.CONTINUE
+            }
+
+            @Throws(IOException::class)
+            override fun visitFileFailed(file: Path, exception: IOException): FileVisitResult {
+                // TODO: Prompt retry, skip, skip-all or abort.
+                return super.visitFileFailed(file, exception)
+            }
+        })
+    }
+}
+
+@Throws(IOException::class)
+private fun FileJob.archive(
+    file: Path,
+    writer: ArchiveWriter,
+    entryName: Path,
+    archiveFile: Path,
+    transferInfo: TransferInfo
+) {
+    try {
+        postArchiveNotification(transferInfo, file)
+        writer.write(file, entryName, PROGRESS_INTERVAL_MILLIS) {
+            transferInfo.addToTransferredSize(it)
+            postArchiveNotification(transferInfo, file)
+        }
+        transferInfo.incrementTransferredFileCount()
+        postArchiveNotification(transferInfo, file, true)
+    } catch (e: InterruptedIOException) {
+        throw e
+    } catch (e: IOException) {
+        e.printStackTrace()
+        val result = showErrorDialog(
+            getString(R.string.file_job_archive_error_title_format, getFileName(file)),
+            getString(
+                R.string.file_job_archive_error_message_format, getFileName(archiveFile),
+                e.toString()
+            ),
+            getReadOnlyFileStore(archiveFile, e),
+            false,
+            null,
+            getString(android.R.string.cancel),
+            null
+        )
+        when (result.action) {
+            FileJobErrorAction.NEGATIVE, FileJobErrorAction.CANCELED ->
+                throw InterruptedIOException()
+            else -> throw AssertionError(result.action)
+        }
+    }
+}
+
+private fun FileJob.postArchiveNotification(
+    transferInfo: TransferInfo,
+    currentFile: Path,
+    force: Boolean = false
+) {
+    postTransferSizeNotification(
+        transferInfo, currentFile, R.string.file_job_archive_notification_title_one_format,
+        R.plurals.file_job_archive_notification_title_multiple_format, force
+    )
+}
+
+class CopyFileJob(private val sources: List<Path>, private val targetDirectory: Path) : FileJob() {
+    @Throws(IOException::class)
+    override fun run() {
+        val isExtract = sources.all { it.isArchivePath }
+        val scanInfo = scan(
+            sources, if (isExtract) {
+                R.plurals.file_job_extract_scan_notification_title_format
+            } else {
+                R.plurals.file_job_copy_scan_notification_title_format
+            }
+        )
+        val transferInfo = TransferInfo(scanInfo, targetDirectory)
+        val actionAllInfo = ActionAllInfo()
+        for (source in sources) {
+            val target = if (source.parent == targetDirectory) {
+                getTargetPathForDuplicate(source)
+            } else {
+                targetDirectory.resolveForeign(getTargetFileName(source))
+            }
+            copyRecursively(source, target, isExtract, transferInfo, actionAllInfo)
+            throwIfInterrupted()
+        }
+    }
+
+    @Throws(IOException::class)
+    private fun copyRecursively(
+        source: Path,
+        target: Path,
+        isExtract: Boolean,
+        transferInfo: TransferInfo,
+        actionAllInfo: ActionAllInfo
+    ) {
+        Files.walkFileTree(source, object : SimpleFileVisitor<Path>() {
+            @Throws(IOException::class)
+            override fun preVisitDirectory(
+                directory: Path,
+                attributes: BasicFileAttributes
+            ): FileVisitResult {
+                val directoryInTarget = target.resolveForeign(source.relativize(directory))
+                val copied = copy(
+                    directory, directoryInTarget, isExtract, transferInfo, actionAllInfo
+                )
+                throwIfInterrupted()
+                return if (copied) FileVisitResult.CONTINUE else FileVisitResult.SKIP_SUBTREE
+            }
+
+            @Throws(IOException::class)
+            override fun visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult {
+                val fileInTarget = target.resolveForeign(source.relativize(file))
+                copy(file, fileInTarget, isExtract, transferInfo, actionAllInfo)
+                throwIfInterrupted()
+                return FileVisitResult.CONTINUE
+            }
+
+            @Throws(IOException::class)
+            override fun visitFileFailed(file: Path, exception: IOException): FileVisitResult {
+                // TODO: Prompt retry, skip, skip-all or abort.
+                return super.visitFileFailed(file, exception)
+            }
+        })
+    }
+
+    private fun getTargetPathForDuplicate(source: Path): Path {
+        source.asByteStringListPath()
+        val sourceFileName = source.fileNameByteString!!
+        // We do want to follow symbolic links here.
+        val countEndIndex = if (source.isDirectory()) {
+            sourceFileName.length
+        } else {
+            sourceFileName.asFileName().baseName.length
+        }
+        val countInfo = getDuplicateCountInfo(sourceFileName, countEndIndex)
+        var i = countInfo.count + 1
+        while (i > 0) {
+            val targetFileName = setDuplicateCount(sourceFileName, countInfo, i)
+            val target = source.resolveSibling(targetFileName)
+            if (!target.exists(LinkOption.NOFOLLOW_LINKS)) {
+                return target
+            }
+            ++i
+        }
+        // Just leave it to conflict handling logic.
+        return source
+    }
+
+    private fun getDuplicateCountInfo(fileName: ByteString, countEnd: Int): DuplicateCountInfo {
+        while (true) {
+            // /(?<=.) \(\d+\)$/
+            var index = countEnd - 1
+            // \)
+            if (index < 0 || fileName[index] != ')'.code.toByte()) {
+                break
+            }
+            --index
+            // \d+
+            val digitsEndInclusive = index
+            while (index >= 0) {
+                val b = fileName[index]
+                if (b < '0'.code.toByte() || b > '9'.code.toByte()) {
+                    break
+                }
+                --index
+            }
+            if (index == digitsEndInclusive) {
+                break
+            }
+            val countString = fileName.substring(index + 1, digitsEndInclusive + 1).toString()
+            val count = try {
+                countString.toInt()
+            } catch (e: NumberFormatException) {
+                break
+            }
+            // \(
+            if (index < 0 || fileName[index] != '('.code.toByte()) {
+                break
+            }
+            --index
+            //
+            if (index < 0 || fileName[index] != ' '.code.toByte()) {
+                break
+            }
+            // (?<=.)
+            if (index == 0) {
+                break
+            }
+            return DuplicateCountInfo(index, countEnd, count)
+        }
+        return DuplicateCountInfo(countEnd, countEnd, 0)
+    }
+
+    private fun setDuplicateCount(
+        fileName: ByteString,
+        countInfo: DuplicateCountInfo,
+        count: Int
+    ): ByteString {
+        return ByteStringBuilder(fileName.substring(0, countInfo.countStart))
+            .append(" ($count)".toByteString())
+            .append(fileName.substring(countInfo.countEnd))
+            .toByteString()
+    }
+
+    private class DuplicateCountInfo(val countStart: Int, val countEnd: Int, val count: Int)
+}
+
+@Throws(IOException::class)
+private fun FileJob.copy(
+    source: Path,
+    target: Path,
+    isExtract: Boolean,
+    transferInfo: TransferInfo,
+    actionAllInfo: ActionAllInfo
+): Boolean =
+    copyOrMove(
+        source, target, if (isExtract) CopyMoveType.EXTRACT else CopyMoveType.COPY, true, false,
+        transferInfo, actionAllInfo
+    )
+
+class CreateFileJob(private val path: Path, private val createDirectory: Boolean) : FileJob() {
+    @Throws(IOException::class)
+    override fun run() {
+        create(path, createDirectory)
+    }
+}
+
+@Throws(IOException::class)
+private fun FileJob.create(path: Path, createDirectory: Boolean) {
+    var retry: Boolean
+    do {
+        retry = false
+        try {
+            if (createDirectory) {
+                path.createDirectory()
+            } else {
+                path.createFile()
+            }
+        } catch (e: InterruptedIOException) {
+            throw e
+        } catch (e: IOException) {
+            e.printStackTrace()
+            if (e is UserActionRequiredException) {
+                val result = showUserAction(e)
+                if (result) {
+                    retry = true
+                    continue
+                }
+            }
+            val result = showErrorDialog(
+                getString(R.string.file_job_create_error_title),
+                getString(
+                    R.string.file_job_create_error_message_format, getFileName(path), e.toString()
+                ),
+                getReadOnlyFileStore(path, e),
+                false,
+                getString(R.string.retry),
+                getString(android.R.string.cancel),
+                null
+            )
+            when (result.action) {
+                FileJobErrorAction.POSITIVE -> {
+                    retry = true
+                    continue
+                }
+                FileJobErrorAction.NEGATIVE, FileJobErrorAction.CANCELED ->
+                    throw InterruptedIOException()
+                else -> throw AssertionError(result.action)
+            }
+        }
+    } while (retry)
+}
+
+class DeleteFileJob(private val paths: List<Path>) : FileJob() {
+    @Throws(IOException::class)
+    override fun run() {
+        val scanInfo = scan(paths, R.plurals.file_job_delete_scan_notification_title_format)
+        val transferInfo = TransferInfo(scanInfo, null)
+        val actionAllInfo = ActionAllInfo()
+        for (path in paths) {
+            deleteRecursively(path, transferInfo, actionAllInfo)
+            throwIfInterrupted()
+        }
+    }
+
+    @Throws(IOException::class)
+    private fun deleteRecursively(
+        path: Path,
+        transferInfo: TransferInfo,
+        actionAllInfo: ActionAllInfo
+    ) {
+        Files.walkFileTree(path, object : SimpleFileVisitor<Path>() {
+            @Throws(IOException::class)
+            override fun visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult {
+                delete(file, transferInfo, actionAllInfo)
+                throwIfInterrupted()
+                return FileVisitResult.CONTINUE
+            }
+
+            @Throws(IOException::class)
+            override fun visitFileFailed(file: Path, exception: IOException): FileVisitResult {
+                // TODO: Prompt retry, skip, skip-all or abort.
+                return super.visitFileFailed(file, exception)
+            }
+
+            @Throws(IOException::class)
+            override fun postVisitDirectory(
+                directory: Path,
+                exception: IOException?
+            ): FileVisitResult {
+                // TODO: Prompt retry, skip, skip-all or abort.
+                if (exception != null) {
+                    throw exception
+                }
+                delete(directory, transferInfo, actionAllInfo)
+                throwIfInterrupted()
+                return FileVisitResult.CONTINUE
+            }
+        })
+    }
+}
+
+@Throws(IOException::class)
+private fun FileJob.delete(path: Path, transferInfo: TransferInfo?, actionAllInfo: ActionAllInfo) {
+    var retry: Boolean
+    do {
+        retry = false
+        try {
+            path.delete()
+            if (transferInfo != null) {
+                transferInfo.incrementTransferredFileCount()
+                postDeleteNotification(transferInfo, path)
+            }
+        } catch (e: InterruptedIOException) {
+            throw e
+        } catch (e: IOException) {
+            e.printStackTrace()
+            if (actionAllInfo.skipDeleteError) {
+                if (transferInfo != null) {
+                    transferInfo.skipFileIgnoringSize()
+                    postDeleteNotification(transferInfo, path)
+                }
+                return
+            }
+            if (e is UserActionRequiredException) {
+                val result = showUserAction(e)
+                if (result) {
+                    retry = true
+                    continue
+                }
+            }
+            val result = showErrorDialog(
+                getString(R.string.file_job_delete_error_title),
+                getString(
+                    R.string.file_job_delete_error_message_format, getFileName(path), e.toString()
+                ),
+                getReadOnlyFileStore(path, e),
+                true,
+                getString(R.string.retry),
+                getString(R.string.skip),
+                getString(android.R.string.cancel)
+            )
+            when (result.action) {
+                FileJobErrorAction.POSITIVE -> {
+                    retry = true
+                    continue
+                }
+                FileJobErrorAction.NEGATIVE -> {
+                    if (result.isAll) {
+                        actionAllInfo.skipDeleteError = true
+                    }
+                    if (transferInfo != null) {
+                        transferInfo.skipFileIgnoringSize()
+                        postDeleteNotification(transferInfo, path)
+                    }
+                    return
+                }
+                FileJobErrorAction.CANCELED -> {
+                    if (transferInfo != null) {
+                        transferInfo.skipFileIgnoringSize()
+                        postDeleteNotification(transferInfo, path)
+                    }
+                    return
+                }
+                FileJobErrorAction.NEUTRAL -> throw InterruptedIOException()
+                else -> throw AssertionError(result.action)
+            }
+        }
+    } while (retry)
+}
+
+private fun FileJob.postDeleteNotification(transferInfo: TransferInfo, currentPath: Path) {
+    postTransferCountNotification(
+        transferInfo, currentPath, R.string.file_job_delete_notification_title_one_format,
+        R.plurals.file_job_delete_notification_title_multiple_format, true
+    )
+}
+
+class MoveFileJob(private val sources: List<Path>, private val targetDirectory: Path) : FileJob() {
+    @Throws(IOException::class)
+    override fun run() {
+        val sourcesToMove = mutableListOf<Path>()
+        for (source in sources) {
+            val target = targetDirectory.resolveForeign(source.fileName)
+            try {
+                moveAtomically(source, target)
+            } catch (e: InterruptedIOException) {
+                throw e
+            } catch (e: IOException) {
+                sourcesToMove.add(source)
+            }
+            throwIfInterrupted()
+        }
+        val scanInfo = scan(sourcesToMove, R.plurals.file_job_move_scan_notification_title_format)
+        val transferInfo = TransferInfo(scanInfo, targetDirectory)
+        val actionAllInfo = ActionAllInfo()
+        for (source in sourcesToMove) {
+            val target = targetDirectory.resolveForeign(source.fileName)
+            moveRecursively(source, target, transferInfo, actionAllInfo)
+            throwIfInterrupted()
+        }
+    }
+
+    @Throws(IOException::class)
+    private fun moveRecursively(
+        source: Path,
+        target: Path,
+        transferInfo: TransferInfo,
+        actionAllInfo: ActionAllInfo
+    ) {
+        Files.walkFileTree(source, object : SimpleFileVisitor<Path>() {
+            @Throws(IOException::class)
+            override fun preVisitDirectory(
+                directory: Path,
+                attributes: BasicFileAttributes
+            ): FileVisitResult {
+                val directoryInTarget = target.resolveForeign(source.relativize(directory))
+                try {
+                    moveAtomically(directory, directoryInTarget)
+                    throwIfInterrupted()
+                    return FileVisitResult.SKIP_SUBTREE
+                } catch (e: InterruptedIOException) {
+                    throw e
+                } catch (e: IOException) {
+                    e.printStackTrace()
+                }
+                val copied = copyForMove(directory, directoryInTarget, transferInfo, actionAllInfo)
+                throwIfInterrupted()
+                return if (copied) FileVisitResult.CONTINUE else FileVisitResult.SKIP_SUBTREE
+            }
+
+            @Throws(IOException::class)
+            override fun visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult {
+                val fileInTarget = target.resolveForeign(source.relativize(file))
+                try {
+                    moveAtomically(file, fileInTarget)
+                    throwIfInterrupted()
+                    return FileVisitResult.CONTINUE
+                } catch (e: InterruptedIOException) {
+                    throw e
+                } catch (e: IOException) {
+                    e.printStackTrace()
+                }
+                moveByCopy(file, fileInTarget, transferInfo, actionAllInfo)
+                throwIfInterrupted()
+                return FileVisitResult.CONTINUE
+            }
+
+            @Throws(IOException::class)
+            override fun visitFileFailed(file: Path, exception: IOException): FileVisitResult {
+                // TODO: Prompt retry, skip, skip-all or abort.
+                return super.visitFileFailed(file, exception)
+            }
+
+            @Throws(IOException::class)
+            override fun postVisitDirectory(
+                directory: Path,
+                exception: IOException?
+            ): FileVisitResult? {
+                if (exception != null) {
+                    throw exception
+                }
+                delete(directory, null, actionAllInfo)
+                throwIfInterrupted()
+                return FileVisitResult.CONTINUE
+            }
+        })
+    }
+}
+
+@Throws(IOException::class)
+private fun FileJob.copyForMove(
+    source: Path,
+    target: Path,
+    transferInfo: TransferInfo,
+    actionAllInfo: ActionAllInfo
+): Boolean = copyOrMove(source, target, CopyMoveType.MOVE, true, true, transferInfo, actionAllInfo)
+
+@Throws(IOException::class)
+private fun FileJob.moveAtomically(source: Path, target: Path) {
+    source.moveTo(target, LinkOption.NOFOLLOW_LINKS, StandardCopyOption.ATOMIC_MOVE)
+}
+
+@Throws(IOException::class)
+private fun FileJob.moveByCopy(
+    source: Path,
+    target: Path,
+    transferInfo: TransferInfo,
+    actionAllInfo: ActionAllInfo
+): Boolean =
+    copyOrMove(source, target, CopyMoveType.MOVE, false, true, transferInfo, actionAllInfo)
+
+// @see https://github.com/GNOME/nautilus/blob/master/src/nautilus-file-operations.c copy_move_file
 @Throws(IOException::class)
 private fun FileJob.copyOrMove(
     source: Path,
