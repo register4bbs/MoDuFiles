@@ -419,8 +419,7 @@ object Client {
             val mibPerSecond = sent * 1000 / elapsed / 1024 / 1024
             "写入吞吐：约 ${mibPerSecond} MB/s（${sent / 1024} KiB / ${elapsed} ms，走应用同一通道）"
         } catch (e: Exception) {
-            failed = e.message ?: e.javaClass.simpleName
-            "写入吞吐：未能测量（$failed）"
+            "写入吞吐：未能测量（${e.message ?: e.javaClass.simpleName}）"
         } finally {
             try {
                 file?.close()
