@@ -636,6 +636,9 @@ private fun FileJob.showErrorDialog(
  */
 private const val SIZE_VERIFY_MINIMUM = 4L * 1024 * 1024
 
+/** MoDuFiles: how long to wait before re-reading a size that looked wrong. */
+private const val SIZE_VERIFY_RETRY_DELAY_MILLIS = 500L
+
 /**
  * MoDuFiles: compares the size of the finished target with what was expected. A mismatch is thrown
  * as an ordinary transfer error, so the existing dialog offers retry/skip instead of reporting a
@@ -643,10 +646,30 @@ private const val SIZE_VERIFY_MINIMUM = 4L * 1024 * 1024
  */
 @Throws(IOException::class)
 private fun FileJob.verifyTransferredSize(target: Path, expectedSize: Long) {
-    val actualSize = try {
+    var actualSize = try {
         target.size()
     } catch (e: IOException) {
         // Cannot ask for the size (some providers refuse it); do not fail over that alone.
+        e.printStackTrace()
+        return
+    } catch (e: UnsupportedOperationException) {
+        return
+    }
+    if (actualSize == expectedSize) {
+        return
+    }
+    // A provider may answer from the attributes collected during a directory listing, which is
+    // stale for a file that has just been overwritten. A genuinely short file stays short, so one
+    // delayed re-read removes the false alarms without hiding real failures.
+    try {
+        Thread.sleep(SIZE_VERIFY_RETRY_DELAY_MILLIS)
+    } catch (e: InterruptedException) {
+        Thread.currentThread().interrupt()
+        return
+    }
+    actualSize = try {
+        target.size()
+    } catch (e: IOException) {
         e.printStackTrace()
         return
     } catch (e: UnsupportedOperationException) {
