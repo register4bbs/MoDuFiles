@@ -66,7 +66,7 @@ object ParallelRangeDownload {
      */
     @Throws(IOException::class)
     fun newInputStream(file: Path, offset: Long, size: Long): Stream? {
-        val provider = file.fileSystem.provider
+        val provider = file.provider
         val range = provider as? RangeReadable ?: return null
         if (provider in disabledProviders) {
             return null
@@ -199,14 +199,14 @@ object ParallelRangeDownload {
         @Throws(IOException::class)
         private fun drain(input: InputStream, index: Int, segment: Segment) {
             val end = segment.end - segment.start
-            run@ while (segment.fetched < end) {
+            while (segment.fetched < end) {
                 if (isAborted()) {
-                    return@run
+                    break
                 }
-                val buffer = ByteArray(minOf(CHUNK_SIZE.toLong, end - segment.fetched).toInt())
+                val buffer = ByteArray(minOf(CHUNK_SIZE.toLong(), end - segment.fetched).toInt())
                 val read = input.read(buffer)
                 if (read <= 0) {
-                    return@run
+                    break
                 }
                 if (segment.fetched == 0L) {
                     // Keep the very first bytes to check the offset later on.
@@ -241,6 +241,13 @@ object ParallelRangeDownload {
 
         private fun isAborted(): Boolean = Thread.currentThread().isInterrupted ||
             synchronized(lock) { closed || error != null }
+
+        @Throws(IOException::class)
+        override fun read(): Int {
+            val buffer = ByteArray(1)
+            val read = read(buffer, 0, 1)
+            return if (read == -1) -1 else buffer[0].toInt() and 0xff
+        }
 
         @Throws(IOException::class)
         override fun read(buffer: ByteArray, off: Int, len: Int): Int {

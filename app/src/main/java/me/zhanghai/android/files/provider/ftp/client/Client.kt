@@ -574,7 +574,7 @@ object Client {
             }
             if (!pooled) {
                 try {
-                    client.getAbort()
+                    client.abort()
                 } catch (e: IOException) {
                     e.printStackTrace()
                 }
