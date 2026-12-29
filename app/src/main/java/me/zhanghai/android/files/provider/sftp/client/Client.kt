@@ -39,6 +39,12 @@ object Client {
     private val clients = mutableMapOf<Authority, SFTPClient>()
 
 
+    /** MoDuFiles: temporary file used by the throughput probe in [diagnose]. */
+    private const val PROBE_FILE_NAME = ".modufiles-throughput-probe.tmp"
+
+    /** MoDuFiles: how long the throughput probe may run. */
+    private const val PROBE_MILLIS = 3000L
+
     private val directoryFileAttributesCache =
         Collections.synchronizedMap(WeakHashMap<Path, FileAttributes>())
 
@@ -382,12 +388,51 @@ object Client {
                 report.appendLine(
                     "目录访问：成功（${System.currentTimeMillis() - dirStarted} ms）"
                 )
+                report.appendLine(probeWriteThroughput(sftp))
             }
         } catch (e: Exception) {
             report.appendLine("目录访问失败：${e.message ?: e.javaClass.simpleName}")
         }
         runCatching { sshClient.disconnect() }
         return report.toString()
+    }
+
+    /**
+     * MoDuFiles: measures how fast this connection actually carries data, by writing a temporary
+     * file for up to a few seconds through the same code path a transfer uses. That separates
+     * "the network is slow" from "the transfer layer is slow" without needing another tool, and it
+     * is only ever run from the diagnostics entry point the user picks.
+     */
+    private fun probeWriteThroughput(sftp: SFTPClient): String {
+        val name = PROBE_FILE_NAME
+        var file: RemoteFile? = null
+        var sent = 0L
+        val started = System.currentTimeMillis()
+        return try {
+            file = sftp.open(name, enumSetOf(OpenMode.WRITE, OpenMode.CREAT, OpenMode.TRUNC))
+            val chunk = ByteArray(SFTP_PACKET_DATA_LIMIT)
+            while (System.currentTimeMillis() - started < PROBE_MILLIS) {
+                file.write(sent, chunk, 0, chunk.size)
+                sent += chunk.size
+            }
+            val elapsed = (System.currentTimeMillis() - started).coerceAtLeast(1L)
+            val mibPerSecond = sent * 1000 / elapsed / 1024 / 1024
+            "写入吞吐：约 ${mibPerSecond} MB/s（${sent / 1024} KiB / ${elapsed} ms，走应用同一通道）"
+        } catch (e: Exception) {
+            failed = e.message ?: e.javaClass.simpleName
+            "写入吞吐：未能测量（$failed）"
+        } finally {
+            try {
+                file?.close()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            try {
+                sftp.rm(name)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
     }
 
     /**

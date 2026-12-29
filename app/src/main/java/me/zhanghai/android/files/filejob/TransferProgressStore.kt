@@ -30,7 +30,9 @@ object TransferProgressStore {
         /** Smoothed ETA in seconds; null while unknown. */
         val etaSeconds: Long?,
         val directoryCount: Int,
-        val fileCount: Int
+        val fileCount: Int,
+        /** MoDuFiles: how often the transfer had to reconnect; > 0 makes the average speed lower. */
+        val reconnectCount: Int = 0
     ) {
         val isIndeterminate: Boolean
             get() = total <= 0
@@ -52,7 +54,9 @@ object TransferProgressStore {
         val averageSpeedBps: Long,
         val finishedAt: Long,
         val directoryCount: Int,
-        val fileCount: Int
+        val fileCount: Int,
+        /** MoDuFiles: see [Job.reconnectCount]. */
+        val reconnectCount: Int = 0
     )
 
     class State(
@@ -69,7 +73,8 @@ object TransferProgressStore {
         var lastSpeedBps: Long,
         var startedElapsedRealtime: Long,
         var lastDirectoryCount: Int,
-        var lastFileCount: Int
+        var lastFileCount: Int,
+        var lastReconnectCount: Int
     )
 
     private val jobs = LinkedHashMap<Int, JobInternal>()
@@ -91,14 +96,15 @@ object TransferProgressStore {
         transferred: Long,
         total: Long,
         directoryCount: Int,
-        fileCount: Int
+        fileCount: Int,
+        reconnectCount: Int = 0
     ) {
         val now = SystemClock.elapsedRealtime()
         synchronized(jobs) {
             val internal = jobs.getOrPut(id) {
                 JobInternal(
                     title, transferred, total, RateWindow(), null, 0, now,
-                    directoryCount, fileCount
+                    directoryCount, fileCount, reconnectCount
                 )
             }
             internal.title = title
@@ -118,6 +124,9 @@ object TransferProgressStore {
             )
             internal.lastDirectoryCount = directoryCount
             internal.lastFileCount = fileCount
+            internal.lastReconnectCount =
+                if (reconnectCount > internal.lastReconnectCount) reconnectCount
+                else internal.lastReconnectCount
             mutableLiveData.postValue(toStateLocked())
         }
     }
@@ -141,7 +150,8 @@ object TransferProgressStore {
                     if (elapsedMs > 0) internal.transferred * 1000 / elapsedMs else 0,
                     now,
                     internal.lastDirectoryCount,
-                    internal.lastFileCount
+                    internal.lastFileCount,
+                    internal.lastReconnectCount
                 )
                 // Keep the result list bounded.
                 while (finishedJobs.size > FINISHED_JOB_LIMIT) {
@@ -172,7 +182,7 @@ object TransferProgressStore {
 
     private fun JobInternal.toJob(id: Int): Job = Job(
         id, title, transferred, total, lastSpeedBps, lastEtaSeconds,
-        lastDirectoryCount, lastFileCount
+        lastDirectoryCount, lastFileCount, lastReconnectCount
     )
 
     /** Jitter filtering from MoDuFTP: a change under 20% is ignored, otherwise only half is applied. */

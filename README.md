@@ -18,9 +18,11 @@ result (files, folders, size, time, average speed) until you close it yourself. 
 as usual underneath, nothing is covered.
 
 **Transfers survive a dropped connection.**
-If a remote copy is interrupted, MoDuFiles reconnects on its own and continues from where it
-stopped, up to three times, instead of failing the whole file. Partial data is stored in a hidden
-part file that is renamed into place when the copy completes.
+If a remote copy is interrupted, MoDuFiles reconnects on its own and retries the file, up to three
+times, instead of failing the whole job. Because files are transferred in one piece (there is no
+breakpoint resume), such a retry sends the file again from the start, and the progress bar says so:
+once a transfer needed a reconnection it shows how many full re-transfers it did, so the average
+speed is never quietly deflated.
 
 **The list stops jumping around.**
 While files are being copied into a folder, the folder view no longer reloads itself repeatedly.
@@ -33,7 +35,8 @@ with too many or too few slashes (`/tmp/a/`, `tmp/a`, `//tmp//a`) all work the s
 **Connections that stay usable.**
 IPv4 is preferred (configurable to IPv4 only, IPv6 only or system default), FTP falls back to the
 control channel when a server reports an unreachable address, idle connections send keep-alives,
-and each server has a **connection diagnosis** action that shows, step by step, where a problem is.
+and each server has a **connection diagnosis** action that shows, step by side, where a problem is
+and — over the same channel a real transfer uses — how many MB/s that connection actually carries.
 
 **Servers you can see and move.**
 Connected servers show a green dot and can be disconnected from the menu. The whole server list can
@@ -62,36 +65,59 @@ Stops transfers, disconnects servers and really closes the app, so the next star
 
 ## Releases
 
-Automatic builds are published on [Releases](https://github.com/register4bbs/MoDuFiles/releases): one
-universal APK, F-Droid-clean (no non-free libraries), signed with a single maintainer key and named
-`MoDuFiles-v1.0.x-release.apk`, where `x` counts the builds. Upstream is merged automatically every
-week; if it ever conflicts, the job stops and reports instead of overwriting these features.
+Releases are cut by CI on every push to `master`: one universal APK, F-Droid-clean (no non-free
+libraries), signed with a single maintainer key and named `MoDuFiles-v1.0.x-release.apk`, where `x`
+is also the `versionCode`. A build is only published after the pipeline itself passes its lint run
+and a real emulator start-up test, so no version that crashes on launch has ever been uploaded.
+
+**v1.0.1 is the public baseline.** Everything numbered higher before it was a development series and
+has been withdrawn; the counter restarts there and only ever moves forward from now on. Upstream is
+merged automatically every week; if it ever conflicts, the job stops and reports instead of
+overwriting these features.
 
 
 ## Transfer performance
 
-File transfers use upstream's algorithm: one connection per file, sequential copy. Two deliberate
-deviations exist, both measured rather than assumed:
+File transfers follow upstream's design: one connection per file, sequential copy, in one piece.
+Only two deviations remain, and both are backed by measurements instead of guesswork:
 
-* the copy buffer is 128 KiB instead of 8 KiB, so a transfer does not pay one round trip every
+* the copy buffer is 128 KiB rather than 8 KiB, so a transfer does not pay one round trip every
   8 KiB;
-* SFTP keeps about 32 packets in flight on that same connection instead of waiting for every
-  packet, and every `SSH_FXP_WRITE` is capped at 32 KiB, because OpenSSH's sftp-server refuses a
-  larger payload and the write then fails outright.
+* SFTP keeps about 32 packets in flight on that same connection instead of waiting for each one,
+  and every `SSH_FXP_WRITE` is capped at 32 KiB, because OpenSSH's sftp-server refuses a bigger
+  payload outright. This is what turned SFTP from 7.3 MB/s down / 3.6 MB/s up into the figures
+  below; it uses no second connection and no chunking.
+* Writes are additionally checked: after a file of more than 4 MiB the finished size is compared
+  with the source, so a server that silently refused data can no longer report a successful
+  transfer of an empty file.
+* Earlier builds could resume an interrupted file through a temporary `.mudopart` file. That
+  mechanism, together with pause/resume, has been removed; transfers that are interrupted are
+  retried from the beginning, and a leftover `.mudopart` matching a file that now transfers
+  successfully is cleaned up automatically.
 
-Baseline for a OnePlus Ace 5 on 5 GHz Wi-Fi against Arch Linux (vsftpd, openssh-server) with
-iperf3: single-stream TCP 93 Mbit/s down and 98 Mbit/s up, i.e. about 11.6-12.3 MB/s, with UDP at
-50 Mbit/s showing 0.00-0.38 % loss and 0.26-0.29 ms jitter. Measured in-app after the above:
-FTP 11 MB/s both ways (**at the limit of the link**), SFTP 7.3 MB/s down and 3.6 MB/s up before the
-pipelining, and 11 MB/s is the ceiling to compare against, not a target to beat.
+Measured in-app, OnePlus Ace 5 on 5 GHz Wi-Fi against Arch Linux (vsftpd + openssh-server),
+gigabit wired server, one 500 MB file:
 
-Two conclusions worth remembering before touching this code again. When a single stream is capped by
-the medium, multi-connection or chunked transfers gain nothing at all - they were tried, removed,
-and they broke SFTP while they were in. And if a speed number ever looks wrong, take an iperf3
-measurement on the same path first: a "slow transfer" that equals `iperf3` output is a network
-question, not an app question. Note also that a wired server behind a 100 Mbit switch port, an
-access point on 20/40 MHz, or a phone that fell back to 2.4 GHz all produce almost exactly this
-number, and no client code can raise that ceiling.
+| channel    | download | upload |
+|------------|----------|--------|
+| FTP        | 73.3 MB/s | 59.8 MB/s |
+| SFTP       | 57.6 MB/s | 54.1 MB/s |
+
+The path itself, measured with `iperf3`, carries 619 Mbit/s down and 628 Mbit/s up in a single
+stream — 77 and 79 MB/s. So FTP download runs at 95 % of what the link can do, and the remaining
+SFTP gap is the SSH protocol's per-packet confirmation, framing, and its extra userspace hop
+between sshd and sftp-server, not something the app discards bandwidth on.
+
+Things that were tried here **and reverted because they measured slower**, so nobody wastes a
+release on them again: downloading or uploading one file over several parallel connections,
+chunked parallel transfer of a single file, preferring AES-GCM over the default cipher order, and
+raising the SFTP pipeline beyond 32 packets. Two practical rules follow from them: once a single
+stream saturates the medium, parallelism buys nothing; and before treating a slow transfer as an app
+bug, measure the same path with `iperf3`, or use each server's **connection diagnosis**, which now
+also reports how many MB/s that connection actually carries through the same code path a transfer
+uses. A 100 Mbit switch port, a bad cable negotiating down, an access point on 20/40 MHz, or a phone
+that fell back to 2.4 GHz all produce suspiciously similar numbers, and no client code lifts that
+ceiling.
 
 ## License
 

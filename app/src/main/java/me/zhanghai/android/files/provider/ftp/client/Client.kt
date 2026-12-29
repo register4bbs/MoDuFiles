@@ -42,6 +42,15 @@ object Client {
     @Volatile
     lateinit var authenticator: Authenticator
 
+    /** MoDuFiles: temporary file used by the throughput probe in [diagnose]. */
+    private const val PROBE_FILE_NAME = "modufiles-throughput-probe.tmp"
+
+    /** MoDuFiles: how long the throughput probe may run. */
+    private const val PROBE_MILLIS = 3000L
+
+    /** MoDuFiles: block size used by the throughput probe. */
+    private const val PROBE_CHUNK_SIZE = 32 * 1024
+
     private val clientPool = mutableMapOf<Authority, MutableList<FTPClient>>()
 
     private val directoryFilesCache = Collections.synchronizedMap(WeakHashMap<Path, FTPFile>())
@@ -228,6 +237,9 @@ object Client {
                 return report.toString()
             }
             report.appendLine("认证：成功（${System.currentTimeMillis() - authStarted} ms）")
+            // MoDuFiles: the throughput probe below has to run in the same mode a real transfer
+            // uses, otherwise ASCII translation would distort the number.
+            runCatching { client.setFileType(FTPClient.BINARY_FILE_TYPE) }
         } catch (e: Exception) {
             report.appendLine("认证失败：${e.message ?: e.javaClass.simpleName}")
             runCatching { client.disconnect() }
@@ -243,11 +255,51 @@ object Client {
                 "目录访问：成功，${names?.size ?: 0} 项" +
                     "（${System.currentTimeMillis() - dirStarted} ms）"
             )
+            report.appendLine(probeWriteThroughput(client))
         } catch (e: Exception) {
             report.appendLine("目录访问失败：${e.message ?: e.javaClass.simpleName}")
         }
         runCatching { client.disconnect() }
         return report.toString()
+    }
+
+    /**
+     * MoDuFiles: measures how fast this connection actually carries data by storing a temporary
+     * file for up to a few seconds through the same code path an upload uses, then removes it. It
+     * separates "the network is slow" from "the transfer layer is slow" without a second tool, and
+     * only runs from the diagnostics entry point the user picks.
+     */
+    private fun probeWriteThroughput(client: FTPClient): String {
+        val started = System.currentTimeMillis()
+        var sent = 0L
+        return try {
+            val stream = client.storeFileStream(PROBE_FILE_NAME)
+                ?: return "写入吞吐：未能测量（服务器拒绝了 STOR）"
+            try {
+                val chunk = ByteArray(PROBE_CHUNK_SIZE)
+                while (System.currentTimeMillis() - started < PROBE_MILLIS) {
+                    stream.write(chunk)
+                    sent += chunk.size
+                }
+                stream.flush()
+            } finally {
+                runCatching { stream.close() }
+            }
+            if (!client.completePendingCommand()) {
+                return "写入吞吐：未能测量（传输未正常结束）"
+            }
+            val elapsed = (System.currentTimeMillis() - started).coerceAtLeast(1L)
+            "写入吞吐：约 ${sent * 1000 / elapsed / 1024 / 1024} MB/s" +
+                "（${sent / 1024} KiB / ${elapsed} ms，走应用同一通道）"
+        } catch (e: Exception) {
+            "写入吞吐：未能测量（${e.message ?: e.javaClass.simpleName}）"
+        } finally {
+            try {
+                client.deleteFile(PROBE_FILE_NAME)
+            } catch (e: IOException) {
+                e.printStackTrace()
+            }
+        }
     }
 
     private fun closeClient(client: FTPClient) {

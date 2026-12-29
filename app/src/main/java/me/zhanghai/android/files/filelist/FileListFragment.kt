@@ -1134,6 +1134,13 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     else -> getString(R.string.transfer_progress_eta_seconds_format, etaSeconds)
                 }
             }
+            if (job.reconnectCount > 0) {
+                // MoDuFiles: without breakpoint support a retried file is sent again from the
+                // beginning, so say so instead of letting the average speed look unexplained.
+                detailParts += getString(
+                    R.string.transfer_progress_reconnect_format, job.reconnectCount
+                )
+            }
             binding.transferProgressDetailText.text = detailParts.joinToString(" · ")
             if (job.total > 0) {
                 bar.isIndeterminate = false
@@ -1159,7 +1166,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 R.string.transfer_progress_finished_title_format,
                 finished.directoryCount, finished.fileCount
             )
-            binding.transferProgressDetailText.text = getString(
+            val finishedDetail = StringBuilder(getString(
                 R.string.transfer_progress_finished_detail_format,
                 finished.transferred.asFileSize().formatHumanReadable(requireContext()),
                 getString(
@@ -1174,7 +1181,14 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 } else {
                     ""
                 }
-            )
+            ))
+            if (finished.reconnectCount > 0) {
+                finishedDetail.append(" · ")
+                finishedDetail.append(
+                    getString(R.string.transfer_progress_reconnect_format, finished.reconnectCount)
+                )
+            }
+            binding.transferProgressDetailText.text = finishedDetail
             bar.isVisible = false
             binding.transferProgressCloseImage.isVisible = true
             binding.transferProgressCloseImage.contentDescription =
