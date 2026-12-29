@@ -15,6 +15,7 @@ import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.SSHClient
 import net.schmizz.keepalive.KeepAliveProvider
 import me.zhanghai.android.files.provider.common.DelegateInputStream
+import me.zhanghai.android.files.provider.common.DelegateOutputStream
 import java.io.BufferedInputStream
 import net.schmizz.sshj.sftp.RemoteFileAccessor
 import net.schmizz.sshj.sftp.FileAttributes
@@ -401,24 +402,14 @@ object Client {
      */
     @Throws(ClientException::class)
     fun openRangeInputStream(path: Path, offset: Long, length: Long): InputStream {
-        val authority = path.authority
-        getClient(authority)
-        val sshClient = synchronized(clients) { sshClients[authority] }
-            ?: throw ClientException("No SSH connection for $authority")
-        val client = try {
-            sshClient.newSFTPClient()
-        } catch (e: IOException) {
-            throw ClientException(e)
-        }
+        val client = openExtraClient(path.authority)
         var file: RemoteFile? = null
         return try {
             file = client.open(path.remotePath, enumSetOf(OpenMode.READ))
-            val stream = RemoteFileAccessor.newReadAheadInputStream(
-                file, READ_AHEAD_REQUESTS, offset, length
-            )
+            val stream = RangeInputStream(file, offset, length)
             val openedFile = file
             file = null
-            object : DelegateInputStream(BufferedInputStream(stream, TRANSFER_BUFFER_SIZE)) {
+            object : DelegateInputStream(stream) {
                 @Throws(IOException::class)
                 override fun close() {
                     try {
@@ -432,6 +423,51 @@ object Client {
         } catch (e: IOException) {
             file?.closeSafe()
             client.closeSafe()
+            throw ClientException(e)
+        }
+    }
+
+    /**
+     * MoDuFiles: opens the tail of a parallel upload. Every segment writes its own range over an
+     * extra channel of the same SSH connection; `SSH_FXP_WRITE` carries an offset, so no server has
+     * to be trusted with a restart-before-store handshake the way FTP does.
+     */
+    @Throws(ClientException::class)
+    fun openRangeOutputStream(path: Path, offset: Long, length: Long): OutputStream {
+        val client = openExtraClient(path.authority)
+        var file: RemoteFile? = null
+        return try {
+            file = client.open(path.remotePath, enumSetOf(OpenMode.WRITE, OpenMode.CREAT))
+            val stream = PipelinedOutputStream(file, offset, verifySize = false)
+            val openedFile = file
+            file = null
+            object : DelegateOutputStream(stream) {
+                @Throws(IOException::class)
+                override fun close() {
+                    try {
+                        super.close()
+                    } finally {
+                        openedFile.closeSafe()
+                        client.closeSafe()
+                    }
+                }
+            }
+        } catch (e: IOException) {
+            file?.closeSafe()
+            client.closeSafe()
+            throw ClientException(e)
+        }
+    }
+
+    /** MoDuFiles: an extra SFTP channel on the pooled SSH connection, for parallel segments. */
+    @Throws(ClientException::class)
+    private fun openExtraClient(authority: Authority): SFTPClient {
+        getClient(authority)
+        val sshClient = synchronized(clients) { sshClients[authority] }
+            ?: throw ClientException("No SSH connection for $authority")
+        return try {
+            sshClient.newSFTPClient()
+        } catch (e: IOException) {
             throw ClientException(e)
         }
     }

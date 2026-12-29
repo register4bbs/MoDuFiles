@@ -180,6 +180,36 @@ internal object ForeignCopyMove {
                         emptyArray()
                     }
                     var activePartPath = usingPart
+                    // MoDuFiles: a large local file going to a file system that accepts writes at
+                    // an offset is filled over several connections and verified afterwards
+                    // (the upload counterpart of the pget-style download below). Segmented writing
+                    // cannot be resumed from a prefix, so any failure throws the part file away and
+                    // the transfer continues sequentially.
+                    var parallelUploadDone = false
+                    if (activePartPath != null && resumeOffset == 0L &&
+                        source.provider !is RangeWritable
+                    ) {
+                        parallelUploadDone = try {
+                            ParallelRangeUpload.copy(
+                                source, activePartPath, sourceSize,
+                                copyOptions.progressIntervalMillis, copyOptions.progressListener
+                            )
+                        } catch (e: Throwable) {
+                            e.printStackTrace()
+                            try {
+                                activePartPath.deleteIfExists()
+                            } catch (e: IOException) {
+                                e.printStackTrace()
+                            } catch (e: UnsupportedOperationException) {
+                                e.printStackTrace()
+                            }
+                            false
+                        }
+                        if (parallelUploadDone) {
+                            movePartIntoPlace(activePartPath, target)
+                        }
+                    }
+                    if (!parallelUploadDone) {
                     // MoDuFiles: when the source supports ranged reads and the file is large,
                     // fetch it over several connections at once (modeled after lftp's pget). The
                     // bytes still arrive strictly in order, so the part file below keeps holding a
@@ -241,17 +271,24 @@ internal object ForeignCopyMove {
                         var successful = false
                         var mismatched = false
                         try {
-                            inputStream.copyTo(
+                            // MoDuFiles: overlapped copy, so that disk and network waits do not
+                            // add up (see copyToOverlapped).
+                            inputStream.copyToOverlapped(
                                 outputStream, copyOptions.progressIntervalMillis,
                                 copyOptions.progressListener
                             )
                             successful = true
-                        } catch (e: ParallelRangeDownload.MismatchException) {
-                            // MoDuFiles: the server answered a ranged request with data from the
-                            // wrong offset, so everything written for this file is unusable and
-                            // must not be resumed from.
+                        } catch (e: IOException) {
+                            // MoDuFiles: an untrusted transfer (a server that answered a ranged
+                            // request with data from another offset) leaves bytes that must not be
+                            // resumed from, so the part file has to go. Any failure of the parallel
+                            // read path also disables that path for this provider, so that the
+                            // automatic retry uses the sequential stream that is known to work.
                             e.printStackTrace()
-                            mismatched = true
+                            if (e is UntrustedTransferException || parallelInputStream != null) {
+                                mismatched = mismatched || e is UntrustedTransferException
+                                ParallelRangeDownload.disable(source.provider)
+                            }
                             throw e
                         } finally {
                             try {
@@ -284,6 +321,7 @@ internal object ForeignCopyMove {
                                 }
                             }
                         }
+                    }
                     }
                 }
             }

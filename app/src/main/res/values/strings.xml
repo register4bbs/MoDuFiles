@@ -797,6 +797,8 @@
         <item>View contents</item>
         <item>Ask what to do</item>
     </string-array>
+    <string name="settings_parallel_upload_title">Parallel large-file upload</string>
+    <string name="settings_parallel_upload_summary">Uploads a file larger than 32 MiB to an SFTP server over several connections. The result is verified, and a server that does not cooperate is retried sequentially.</string>
     <string name="settings_parallel_download_title">Parallel large-file download</string>
     <string name="settings_parallel_download_summary">Downloads a file larger than 8 MiB over several connections, like lftp\u0027s pget. Turn it off to keep the network and server load minimal.</string>
     <string name="settings_ip_mode_title">IP address mode</string>

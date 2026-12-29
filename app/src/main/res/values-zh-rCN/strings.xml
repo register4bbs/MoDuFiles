@@ -637,6 +637,8 @@
         <item>查看内容</item>
         <item>询问操作</item>
     </string-array>
+    <string name="settings_parallel_upload_title">大文件并行上传</string>
+    <string name="settings_parallel_upload_summary">向 SFTP 服务器上传超过 32 MiB 的单个文件时同时使用多条连接。结果会做校验，服务器不配合时自动退回顺序上传。</string>
     <string name="settings_parallel_download_title">大文件并行下载</string>
     <string name="settings_parallel_download_summary">下载超过 8 MiB 的单个文件时同时使用多条连接（参考 lftp 的 pget）。若想减少对网络与服务端的压力，可以关闭。</string>
     <string name="settings_ip_mode_title">IP 地址模式</string>

@@ -35,6 +35,7 @@ import java.util.Collections
 import java.util.WeakHashMap
 import java8.nio.channels.SeekableByteChannel
 import me.zhanghai.android.files.app.okHttpClient
+import me.zhanghai.android.files.provider.common.DelegateInputStream
 import me.zhanghai.android.files.provider.common.LocalWatchService
 import me.zhanghai.android.files.provider.common.NotifyEntryModifiedOutputStream
 import me.zhanghai.android.files.provider.common.NotifyEntryModifiedSeekableByteChannel
@@ -57,6 +58,16 @@ object Client {
     lateinit var authenticator: Authenticator
 
     private val clients = mutableMapOf<Authority, OkHttpClient>()
+
+    /**
+     * MoDuFiles: whether a WebDAV server honoured a `Range` header, remembered per authority so a
+     * server is only probed once. A server that ignores the header answers 200 with the whole file,
+     * which must never be treated as the requested range.
+     */
+    private val rangeSupportByAuthority = mutableMapOf<Authority, Boolean>()
+
+    /** MoDuFiles: how many bytes to ask for when the caller did not give a length. */
+    private const val DEFAULT_RANGE_LENGTH: Long = 4L * 1024 * 1024
 
     private val collectionMemberCache = Collections.synchronizedMap(WeakHashMap<Path, Response>())
 
@@ -214,6 +225,81 @@ object Client {
         } catch (e: IOException) {
             throw e.toDavException()
         }
+
+    /**
+     * MoDuFiles: reads the range `[offset, offset + length)` of a file for the pget-style parallel
+     * download ([me.zhanghai.android.files.provider.common.ParallelRangeDownload]).
+     */
+    @Throws(DavException::class)
+    fun getRange(path: Path, offset: Long, length: Long): InputStream {
+        val authority = path.authority
+        if (!supportsRanges(path, authority)) {
+            throw DavException(IOException("server does not honour range requests"))
+        }
+        val end = if (length > 0L) offset + length - 1L else offset + DEFAULT_RANGE_LENGTH - 1L
+        val request = Request.Builder()
+            .url(path.url)
+            .header("Accept", "*/*")
+            .header("Range", "bytes=$offset-$end")
+            .get()
+            .build()
+        val response = try {
+            getClient(authority).newCall(request).execute()
+        } catch (e: IOException) {
+            throw DavException(e)
+        }
+        if (offset > 0L && response.code == 200) {
+            // The Range header was ignored, so this body is the file from byte zero.
+            response.close()
+            setRangesSupported(authority, false)
+            throw DavException(IOException("server ignored the range request"))
+        }
+        if (!response.isSuccessful) {
+            val code = response.code
+            response.close()
+            throw DavException(IOException("server answered $code"))
+        }
+        val body = response.body!!
+        return object : DelegateInputStream(body.byteStream()) {
+            @Throws(IOException::class)
+            override fun close() {
+                try {
+                    super.close()
+                } finally {
+                    body.close()
+                }
+            }
+        }
+    }
+
+    /** MoDuFiles: probes a server once with a two byte range request and remembers the answer. */
+    @Throws(DavException::class)
+    private fun supportsRanges(path: Path, authority: Authority): Boolean {
+        synchronized(rangeSupportByAuthority) {
+            rangeSupportByAuthority[authority]?.let { return it }
+        }
+        val request = Request.Builder()
+            .url(path.url)
+            .header("Range", "bytes=0-1")
+            .get()
+            .build()
+        val supported = try {
+            getClient(authority).newCall(request).execute().use { response ->
+                response.body?.close()
+                response.code == 206
+            }
+        } catch (e: IOException) {
+            // Do not remember a failure of the probe itself.
+            e.printStackTrace()
+            throw DavException(e)
+        }
+        setRangesSupported(authority, supported)
+        return supported
+    }
+
+    private fun setRangesSupported(authority: Authority, supported: Boolean) {
+        synchronized(rangeSupportByAuthority) { rangeSupportByAuthority[authority] = supported }
+    }
 
     @Throws(DavException::class)
     fun findCollectionMembers(path: Path): List<Path> =

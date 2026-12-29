@@ -112,6 +112,13 @@
             android:entryValues="@array/pref_entry_values_ip_mode"
             app:useSimpleSummaryProvider="true" />
 
+        <!-- MoDuFiles: parallel upload of a single large file (verified; SFTP servers only). -->
+        <SwitchPreferenceCompat
+            android:key="@string/pref_key_parallel_upload_enabled"
+            android:title="@string/settings_parallel_upload_title"
+            android:summary="@string/settings_parallel_upload_summary"
+            android:defaultValue="@bool/pref_default_value_parallel_upload_enabled" />
+
         <!-- MoDuFiles: parallel download of a single large file (modeled after lftp's pget). -->
         <SwitchPreferenceCompat
             android:key="@string/pref_key_parallel_download_enabled"

@@ -31,8 +31,12 @@ import java8.nio.file.Path
  * count, the size threshold, and the setting to turn all of this off.
  */
 object ParallelRangeDownload {
-    /** Bytes read per call on a segment connection. */
-    private const val CHUNK_SIZE: Int = 256 * 1024
+    /**
+     * Bytes read per call on a segment connection. The providers cap each SFTP/HTTP packet below
+     * this, so a chunk is filled by several reads; keeping it modest bounds the memory a stalled
+     * consumer can pile up.
+     */
+    private const val CHUNK_SIZE: Int = 128 * 1024
 
     /** Files smaller than this are not worth splitting over several connections. */
     private const val MIN_PARALLEL_SIZE: Long = 8L * 1024 * 1024
@@ -93,7 +97,7 @@ object ParallelRangeDownload {
     }
 
     /** Thrown when the data received for a segment was not what its offset promised. */
-    class MismatchException(message: String) : IOException(message)
+    class MismatchException(message: String) : UntrustedTransferException(message)
 
     private class Segment(val start: Long, val end: Long) {
         val chunks = ArrayDeque<Chunk>()
@@ -111,6 +115,11 @@ object ParallelRangeDownload {
      * The parallel reader. A caller that resumes a transfer must not skip anything in it: it
      * already starts at the offset it was created with.
      */
+    /** Stops using the parallel path for this provider after a failed attempt. */
+    internal fun disable(provider: Any) {
+        disabledProviders += provider
+    }
+
     class Stream internal constructor(
         private val file: Path,
         private val range: RangeReadable,
@@ -154,7 +163,6 @@ object ParallelRangeDownload {
             }
         }
 
-        @Throws(IOException::class)
         private fun fetch(index: Int, segment: Segment) {
             var thrown: IOException? = null
             try {
@@ -180,12 +188,24 @@ object ParallelRangeDownload {
                         input.close()
                     }
                 }
-            } catch (e: IOException) {
-                thrown = e
-            } catch (e: RuntimeException) {
-                e.printStackTrace()
-                thrown = IOException(e.toString())
+            } catch (e: Throwable) {
+                // OutOfMemoryError included: this thread must always reach its finally block so
+                // that the reader can never hang on a segment that will not produce data.
+                if (e is Error) {
+                    e.printStackTrace()
+                }
+                thrown = if (e is IOException) e else IOException(e.toString())
+            } finally {
+                finalizeSegment(index, segment, thrown)
             }
+        }
+
+        /**
+         * Marks the segment as finished. Runs even for an {@link Error} thrown by the producer,
+         * because a segment that never reports back would leave the reader waiting forever: that is
+         * exactly how a download used to stop after the first segment.
+         */
+        private fun finalizeSegment(index: Int, segment: Segment, thrown: IOException?) {
             synchronized(lock) {
                 segment.done = true
                 segment.stream = null
