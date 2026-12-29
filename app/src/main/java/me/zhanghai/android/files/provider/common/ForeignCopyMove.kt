@@ -231,7 +231,7 @@ internal object ForeignCopyMove {
                                 copyOptions.progressListener
                             )
                             successful = true
-
+                        } finally {
                             try {
                                 outputStream.close()
                             } finally {

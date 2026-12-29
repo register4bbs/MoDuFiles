@@ -211,6 +211,14 @@ object Client {
 
 
     @Throws(DavException::class)
+    fun get(path: Path): InputStream =
+        try {
+            DavResource(getClient(path.authority), path.url).getCompat("*/*", null)
+        } catch (e: IOException) {
+            throw e.toDavException()
+        }
+
+    @Throws(DavException::class)
     fun findCollectionMembers(path: Path): List<Path> =
         buildList {
             try {
