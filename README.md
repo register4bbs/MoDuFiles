@@ -1,6 +1,6 @@
 # MoDuFiles
 
-[中文说明](README_zh-CN.md)
+[Chinese version](README_zh-CN.md)
 
 MoDuFiles is a fork of [Material Files](https://github.com/zhanghai/MaterialFiles) by Hai Zhang,
 maintained by [register4bbs](https://github.com/register4bbs) and distributed under
